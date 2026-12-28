@@ -734,6 +734,8 @@ function waNumero(tel, pais = paisBiz()) {
   if (d.startsWith("54")) return "549" + d.slice(2);
   return "549" + d.replace(/^0/, "");
 }
+// Ejemplo de teléfono para el país del negocio.
+const TEL_EJ = { AR: "Ej: 3329 412345, con característica, sin 0 ni 15", UY: "Ej: 099 123 456", ES: "Ej: 612 345 678" };
 // Link de WhatsApp con el recordatorio escrito.
 function waTurno(t) {
   const d = waNumero(t.telefono);
@@ -745,6 +747,7 @@ function waTurno(t) {
 
 async function abrirTurno(t) {
   tEdit = t || null; tEstado = t ? t.estado : "pendiente";
+  $("ttel").placeholder = TEL_EJ[paisBiz()];
   $("tFormTit").textContent = t ? "Editar turno" : "Nuevo turno";
   setF("tdia", t ? t.day : diaTurnos());
   // Un turno nuevo arranca cuando termina el último del día.
@@ -1602,7 +1605,7 @@ async function leerImport(file) {
   const box = $("pimpRes"); box.textContent = "Leyendo " + file.name + "…"; importar = null;
   let res;
   try {
-    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=31");
+    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=32");
     res = armarProductos(await leerPlanilla(file));
   } catch (e) {
     box.innerHTML = ""; const d = document.createElement("div"); d.className = "imp-err";

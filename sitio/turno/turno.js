@@ -14,7 +14,7 @@ const ERR = {
   reserva_ocupado: "Ese horario se acaba de ocupar. Elegí otro.",
   reserva_horario: "Ese horario ya no está disponible. Elegí otro.",
   reserva_sin_nombre: "Escribí tu nombre.",
-  reserva_sin_telefono: "Escribí tu WhatsApp con la característica, por ejemplo 3329 412345.",
+  reserva_sin_telefono: "Escribí tu WhatsApp, por ejemplo 3329 412345.",
   reserva_muchos: "Ya tenés dos turnos pedidos con este WhatsApp. Si necesitás otro, consultá con el negocio.",
   reserva_servicio: "Ese servicio ya no está disponible. Elegí otro.",
   reserva_cerrada: "El negocio pausó los turnos online. Consultá directamente con el negocio."
@@ -93,7 +93,9 @@ async function boot() {
   if (error && !data) { $("rCerrado").hidden = false; $("rCerrado").querySelector("p").textContent = errTxt(error); return }
   if (!data) { $("rCerrado").hidden = false; return }
   info = data;
-  document.title = "Sacá tu turno en " + info.nombre;
+  // El ejemplo de teléfono según el país del negocio.
+  const ej = { AR: "3329 412345", UY: "099 123 456", ES: "612 345 678" }[info.pais] || "3329 412345";
+  $("rTel").placeholder = "Ej: " + ej; ERR.reserva_sin_telefono = "Escribí tu WhatsApp, por ejemplo " + ej + ".";  document.title = "Sacá tu turno en " + info.nombre;
   $("rNom").textContent = info.nombre; $("rSub").textContent = "Elegí el día y la hora, y listo.";
   const hayServ = info.servicios.length > 0;
   $("rServCard").hidden = !hayServ;
