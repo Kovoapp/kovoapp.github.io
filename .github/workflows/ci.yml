@@ -8,7 +8,7 @@ on:
 jobs:
   permisos:
     name: Permisos de la base de datos
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:16
@@ -26,7 +26,7 @@ jobs:
 
   interfaz:
     name: Recorrido de la app
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
