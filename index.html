@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=30">
+<link rel="stylesheet" href="styles.css?v=31">
 </head>
 <body>
 
@@ -157,6 +157,9 @@
     <h2 class="card-title">Negocio</h2>
     <label for="cbiz">Nombre</label>
     <input id="cbiz" autocomplete="off">
+    <label for="cpais">País</label>
+    <select id="cpais"><option value="AR">Argentina</option><option value="UY">Uruguay</option><option value="ES">España</option></select>
+    <p class="mu" style="margin-top:6px">Define la hora de los turnos online, el código de WhatsApp de tus clientes y la moneda (en España, euros).</p>
     <button class="btn sm" id="cbizSave">Guardar</button>
   </div>
   <div class="card owner-only" id="planCard">
@@ -558,8 +561,8 @@
 <div id="ticket"></div>
 <script>
   // Demo con datos de ejemplo (app/?demo): carga una base en memoria antes que la app.
-  if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="js/memoria.js?v=30"><\/script><script src="js/demo.js?v=30"><\/script>');
+  if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="js/memoria.js?v=31"><\/script><script src="js/demo.js?v=31"><\/script>');
 </script>
-<script type="module" src="js/app.js?v=30"></script>
+<script type="module" src="js/app.js?v=31"></script>
 </body>
 </html>

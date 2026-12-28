@@ -23,3 +23,4 @@ PSQL=(psql "$PGURL" -v ON_ERROR_STOP=1 -q -t -o /dev/null)
 "${PSQL[@]}" -f turnos_test.sql
 "${PSQL[@]}" -f notas_test.sql
 "${PSQL[@]}" -f reservas_test.sql
+"${PSQL[@]}" -f pais_test.sql

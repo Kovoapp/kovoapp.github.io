@@ -96,7 +96,7 @@ window.crearMemoria = (opciones = {}) => {
       // Turnos online: imitan reservas_info, reservas_ocupado y reservar_turno (supabase/reservas.sql).
       const resB = sl => db.businesses.find(x => x.reservas && x.turnos && x.reservas_slug === String(sl || "").trim().toLowerCase());
       const aMin = h => { const [x, y] = h.split(":").map(Number); return x * 60 + y };
-      if (name === "reservas_info") { const b = resB(a.p_slug); return { data: b ? { nombre: b.name, horario: b.reservas_horario, hoy: today(), servicios: db.products.filter(p => p.business_id === b.id && p.unit === "u" && (p.stock ?? null) === null).map(p => ({ nombre: p.name, precio: p.price })).sort((x, y) => x.nombre.localeCompare(y.nombre)) } : null, error: null } }
+      if (name === "reservas_info") { const b = resB(a.p_slug); return { data: b ? { nombre: b.name, horario: b.reservas_horario, hoy: today(), pais: b.pais || "AR", servicios: db.products.filter(p => p.business_id === b.id && p.unit === "u" && (p.stock ?? null) === null).map(p => ({ nombre: p.name, precio: p.price })).sort((x, y) => x.nombre.localeCompare(y.nombre)) } : null, error: null } }
       if (name === "reservas_ocupado") { const b = resB(a.p_slug); return { data: b ? db.turnos.filter(t => t.business_id === b.id && t.day === a.p_day && t.estado !== "no_vino").map(t => ({ hora: t.hora, minutos: t.minutos })) : [], error: null } }
       if (name === "reservar_turno") {
         const b = resB(a.p_slug); if (!b) return { data: null, error: { message: "reserva_cerrada" } };
