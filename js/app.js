@@ -7,7 +7,9 @@ const $ = id => document.getElementById(id);
 const $$ = sel => document.querySelectorAll(sel);
 const TRASH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
 const CAL = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>';
-const fmt = n => "$" + Math.round(Number(n) || 0).toLocaleString("es-AR");
+// En España los precios van en euros; en Argentina y Uruguay, en pesos con "$".
+let euros = false;
+const fmt = n => { const t = Math.round(Number(n) || 0).toLocaleString("es-AR"); return euros ? t + " €" : "$" + t };
 const fs = n => (n < 0 ? "-" : "") + fmt(Math.abs(n));
 const num = v => Number(v) || 0;
 const sum = arr => arr.reduce((a, x) => a + num(x.amount), 0);
@@ -43,6 +45,7 @@ function errMsg(e) {
   if (/foreign key|23503/i.test(m)) return "No se puede quitar: tiene fiado anotado. Primero tiene que quedar en cero.";
   if (/notas/.test(m) && /column|schema cache|PGRST20[45]|does not exist|relation/i.test(m)) return "Falta actualizar la base de datos para usar el anotador (supabase/notas.sql).";
   if (/turnos/.test(m) && /column|schema cache|PGRST20[45]|does not exist|relation/i.test(m)) return "Falta actualizar la base de datos para usar los turnos (supabase/turnos.sql).";
+  if (/pais/.test(m) && /column|schema cache|PGRST204|does not exist/i.test(m)) return "Falta actualizar la base de datos para elegir el país (correr de nuevo supabase/reservas.sql).";
   if (/fiado/.test(m) && /column|schema cache|PGRST204|does not exist/i.test(m)) return "Falta actualizar la base de datos para usar el fiado (supabase/fiado.sql).";
   if (/invalid_invite/.test(m)) return "Ese código no existe, ya se usó o venció. Pedí uno nuevo.";
   if (/duplicate key|unique/i.test(m)) return "Ya existe uno con ese nombre o código.";
@@ -218,6 +221,8 @@ $("newForm").onsubmit = async e => {
   const { data, error } = await sb.rpc("create_business", { p_name: name, p_owner_name: owner, p_shops: shopList, p_wholesale: $("swhole").checked, p_payments: ordered, p_code: codigo || null });
   $("screate").disabled = false;
   if (error) return say("smsg", errMsg(error), true);
+  // El país sale de la hora del celular; se cambia después en Ajustes. Si la base es vieja, queda Argentina.
+  const pais = paisDelCelu(); if (pais !== "AR") await sb.from("businesses").update({ pais }).eq("id", data);
   store.set("biz", data); await enter();
 };
 $("joinForm").onsubmit = async e => {
@@ -377,7 +382,7 @@ async function loadRefs(b) {
   ]);
   if (bz.error && sinRed(bz.error) && cajaGuardada(b)) return;
   esAdminApp = !!(adm && adm.data); $("adm").hidden = !esAdminApp;
-  biz = bz.data; shops = sh.data || []; pays = pm.data || []; clientes = cl.data || []; provs = pv.data || []; catalog = pr.data || []; members = mb.data || [];
+  biz = bz.data; euros = !!biz && biz.pais === "ES"; shops = sh.data || []; pays = pm.data || []; clientes = cl.data || []; provs = pv.data || []; catalog = pr.data || []; members = mb.data || [];
   fiados = (fd && !fd.error && fd.data) || [];
   notas = (nt && !nt.error && nt.data) || [];
   costs = {}; (pc.data || []).forEach(c => costs[c.product_id] = num(c.cost));
@@ -708,11 +713,31 @@ async function estadoTurno(t, estado) {
   if (error) return aviso(errMsg(error));
   cargarTurnos();
 }
-// Link de WhatsApp con el recordatorio escrito. Los números argentinos van con 549 adelante.
-function waTurno(t) {
-  let d = String(t.telefono || "").replace(/\D/g, "");
+// El país del negocio. Sin la columna en la base (o un negocio viejo), es Argentina.
+const PAISES = { AR: "Argentina", UY: "Uruguay", ES: "España" };
+const paisBiz = () => (biz && PAISES[biz.pais]) ? biz.pais : "AR";
+// El país según la hora del celular, para un negocio nuevo.
+function paisDelCelu() {
+  let z = ""; try { z = Intl.DateTimeFormat().resolvedOptions().timeZone || "" } catch { }
+  return z === "America/Montevideo" ? "UY" : /^(Europe\/Madrid|Atlantic\/Canary|Africa\/Ceuta)$/.test(z) ? "ES" : "AR";
+}
+// Número para wa.me con el código del país del negocio: 549 en Argentina, 598 en Uruguay, 34 en España.
+// Si ya viene con el código (o con +), se respeta.
+function waNumero(tel, pais = paisBiz()) {
+  const crudo = String(tel || "").trim();
+  let d = crudo.replace(/\D/g, "");
   if (d.length < 8) return null;
-  if (d.startsWith("549")) { } else if (d.startsWith("54")) d = "549" + d.slice(2); else d = "549" + d.replace(/^0/, "");
+  if (crudo.startsWith("+")) return d.startsWith("54") && !d.startsWith("549") ? "549" + d.slice(2) : d;
+  if (pais === "UY") return d.startsWith("598") && d.length >= 11 ? d : "598" + d.replace(/^0/, "");
+  if (pais === "ES") return d.startsWith("34") && d.length === 11 ? d : "34" + d;
+  if (d.startsWith("549")) return d;
+  if (d.startsWith("54")) return "549" + d.slice(2);
+  return "549" + d.replace(/^0/, "");
+}
+// Link de WhatsApp con el recordatorio escrito.
+function waTurno(t) {
+  const d = waNumero(t.telefono);
+  if (!d) return null;
   const cuando = t.day === hoy() ? "hoy" : t.day === sumarDia(hoy(), 1) ? "mañana" : "el " + diaLargo(t.day).toLowerCase();
   const txt = `¡Hola ${t.cliente}! Te recuerdo tu turno en ${biz.name} ${cuando} a las ${t.hora}${t.servicio ? " (" + t.servicio + ")" : ""}. Si no podés venir, avisame así le doy el lugar a otra persona. ¡Gracias!`;
   return "https://wa.me/" + d + "?text=" + encodeURIComponent(txt);
@@ -1326,7 +1351,7 @@ function pintarBal() {
 // ---------------------------------------------------------------
 let punit = "Unidad";
 function renderSettings() {
-  $("cbiz").value = biz.name; $("pie").value = biz.ticket_footer || ""; $("cfiado").checked = !!biz.fiado; $("cturnos").checked = !!biz.turnos; $("cnotas").checked = !!biz.notas; pintaReservas();
+  $("cbiz").value = biz.name; $("cpais").value = paisBiz(); $("pie").value = biz.ticket_footer || ""; $("cfiado").checked = !!biz.fiado; $("cturnos").checked = !!biz.turnos; $("cnotas").checked = !!biz.notas; pintaReservas();
   chips($("anchos"), ["58 mm", "80 mm"], () => anchoTxt, v => { anchoTxt = v; store.set("ancho", v); aplicarAncho() });
   if (!isMgr()) return;
   // Locales
@@ -1577,7 +1602,7 @@ async function leerImport(file) {
   const box = $("pimpRes"); box.textContent = "Leyendo " + file.name + "…"; importar = null;
   let res;
   try {
-    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=30");
+    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=31");
     res = armarProductos(await leerPlanilla(file));
   } catch (e) {
     box.innerHTML = ""; const d = document.createElement("div"); d.className = "imp-err";
@@ -1837,7 +1862,9 @@ function wireOnce() {
   window.addEventListener("popstate", () => mostrarPantalla(history.state && history.state.pantalla || null));
   $("cbizSave").onclick = async () => {
     const name = $("cbiz").value.trim(); if (!name) return aviso("Escribí el nombre del negocio.");
-    const { error } = await sb.from("businesses").update({ name }).eq("id", biz.id);
+    // El país va solo si cambió, así un negocio con la base vieja igual puede cambiar el nombre.
+    const cambios = { name }, pais = $("cpais").value; if (pais !== paisBiz()) cambios.pais = pais;
+    const { error } = await sb.from("businesses").update(cambios).eq("id", biz.id);
     if (error) return aviso(errMsg(error));
     toast("Guardado"); reloadRefs();
   };

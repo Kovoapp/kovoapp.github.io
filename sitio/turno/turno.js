@@ -3,7 +3,8 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../app/js/config.js";
 
 const $ = id => document.getElementById(id);
-const fmt = n => "$" + Math.round(Number(n) || 0).toLocaleString("es-AR");
+// En España, euros; en Argentina y Uruguay, pesos con "$".
+const fmt = n => { const t = Math.round(Number(n) || 0).toLocaleString("es-AR"); return info && info.pais === "ES" ? t + " €" : "$" + t };
 const iso = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 const fecha = s => new Date(s + "T12:00:00");
 const aMin = h => { const [a, b] = h.split(":").map(Number); return a * 60 + b };
