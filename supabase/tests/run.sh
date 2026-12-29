@@ -16,6 +16,7 @@ PSQL=(psql "$PGURL" -v ON_ERROR_STOP=1 -q -t -o /dev/null)
 "${PSQL[@]}" -f ../turnos.sql
 "${PSQL[@]}" -f ../notas.sql
 "${PSQL[@]}" -f ../reservas.sql
+"${PSQL[@]}" -f ../cobro-pais.sql
 "${PSQL[@]}" -f rls_test.sql
 "${PSQL[@]}" -f costos_test.sql
 "${PSQL[@]}" -f pago_mes_test.sql
@@ -24,3 +25,4 @@ PSQL=(psql "$PGURL" -v ON_ERROR_STOP=1 -q -t -o /dev/null)
 "${PSQL[@]}" -f notas_test.sql
 "${PSQL[@]}" -f reservas_test.sql
 "${PSQL[@]}" -f pais_test.sql
+"${PSQL[@]}" -f cobro_pais_test.sql

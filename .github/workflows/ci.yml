@@ -44,6 +44,8 @@ jobs:
         run: node tests/scanner.mjs
       - name: Probar el cobro con Mercado Pago (simulado)
         run: node tests/mp.test.mjs
+      - name: Probar el cobro de Uruguay y España (simulado)
+        run: node tests/cobro-pais.test.mjs
       - name: Probar la demo con datos de ejemplo
         run: node tests/demo.mjs
       - name: Probar vender sin internet
@@ -58,3 +60,5 @@ jobs:
         run: node tests/reservas.mjs
       - name: Probar el país del negocio
         run: node tests/pais.mjs
+      - name: Probar la página de pago de España
+        run: node tests/pagar.mjs

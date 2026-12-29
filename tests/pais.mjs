@@ -58,6 +58,8 @@ await page.click("#cfgBack");
 await guardarPais("UY");
 await page.click("#cfg");
 check(await page.inputValue("#cpais") === "UY", "se guarda Uruguay y queda elegido en Ajustes");
+await page.waitForFunction(() => document.getElementById("planDetalle").textContent.includes("$U"));
+check((await page.textContent("#planDetalle")).includes("$U 600") && (await page.textContent("#planBtn")) === "Suscribirme con Mercado Pago", "en Uruguay el plan cuesta $U 600 con Mercado Pago");
 await page.click("#cfgBack");
 await page.fill("#busq", "Corte"); await page.click("#res .chip");
 check((await page.textContent("#cart")).includes("$600"), "en Uruguay los precios siguen con $");
@@ -82,6 +84,11 @@ await page.fill("#busq", "Corte"); await page.click("#res .chip");
 await page.waitForFunction(() => document.getElementById("cart").textContent.includes("€"));
 check((await page.textContent("#cart")).includes("600 €"), "en España los precios salen en euros");
 
+// En España, "Mi plan" muestra el precio en euros y se paga con Paddle
+await page.click("#cfg");
+await page.waitForFunction(() => document.getElementById("planDetalle").textContent.includes("€"));
+check((await page.textContent("#planDetalle")).includes("15 €") && (await page.textContent("#planBtn")) === "Suscribirme con Paddle", "en España el plan cuesta 15 € y se paga con Paddle");
+await page.click("#cfgBack");
 await guardarPais("AR");
 await page.click("#tabTurnos");
 wa = await waDe({ nombre: "Ana" });

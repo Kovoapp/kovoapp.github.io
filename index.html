@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=32">
+<link rel="stylesheet" href="styles.css?v=34">
 </head>
 <body>
 
@@ -142,8 +142,12 @@
       <div style="flex:1.4"><div class="mu">Su primer mes</div><input id="admFounder" type="number" inputmode="numeric"></div>
       <div style="flex:1.4"><div class="mu">Precio normal</div><input id="admRegular" type="number" inputmode="numeric"></div>
     </div>
+    <div class="row" style="flex-wrap:nowrap;align-items:flex-end">
+      <div style="flex:1"><div class="mu">Uruguay (pesos uruguayos)</div><input id="admUy" type="number" inputmode="numeric"></div>
+      <div style="flex:1"><div class="mu">España (euros)</div><input id="admEs" type="number" inputmode="decimal" step="0.01"></div>
+    </div>
     <button type="button" class="btn sm" id="admPrecios" style="width:auto">Guardar precios</button>
-    <div class="mu">Los primeros negocios que se suscriben pagan menos solo el primer mes. Después, todos pagan el precio normal.</div>
+    <div class="mu">En Argentina, los primeros negocios que se suscriben pagan menos solo el primer mes. Después, todos pagan el precio normal. Uruguay y España tienen un precio fijo en su moneda.</div>
   </div>
 </div>
 
@@ -167,10 +171,10 @@
     <div class="plan-estado" id="planEstado"></div>
     <div class="mu" id="planDetalle"></div>
     <div id="planSuscribir">
-      <label for="planEmail">Email de tu cuenta de Mercado Pago <span class="opt">(si no es el mismo con el que entrás acá)</span></label>
+      <label for="planEmail"><span id="planEmailTit">Email de tu cuenta de Mercado Pago</span> <span class="opt">(si no es el mismo con el que entrás acá)</span></label>
       <input id="planEmail" type="email" inputmode="email" autocomplete="email" placeholder="tu@email.com">
       <button class="btn" id="planBtn">Suscribirme con Mercado Pago</button>
-      <div class="mu" style="margin-top:16px">¿No tenés tarjeta de crédito? Pagá de a un mes con dinero en tu cuenta de Mercado Pago, débito o efectivo (Rapipago, Pago Fácil). Cada mes lo pagás vos.</div>
+      <div class="mu" style="margin-top:16px" id="planMesTxt">¿No tenés tarjeta de crédito? Pagá de a un mes con dinero en tu cuenta de Mercado Pago, débito o efectivo (Rapipago, Pago Fácil). Cada mes lo pagás vos.</div>
       <button type="button" class="btn sec" id="planMes">Pagar un mes</button>
     </div>
     <button type="button" class="btn sm danger-ghost" id="planCancel" style="width:auto" hidden>Cancelar suscripción</button>
@@ -561,8 +565,8 @@
 <div id="ticket"></div>
 <script>
   // Demo con datos de ejemplo (app/?demo): carga una base en memoria antes que la app.
-  if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="js/memoria.js?v=32"><\/script><script src="js/demo.js?v=32"><\/script>');
+  if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="js/memoria.js?v=34"><\/script><script src="js/demo.js?v=34"><\/script>');
 </script>
-<script type="module" src="js/app.js?v=32"></script>
+<script type="module" src="js/app.js?v=34"></script>
 </body>
 </html>
