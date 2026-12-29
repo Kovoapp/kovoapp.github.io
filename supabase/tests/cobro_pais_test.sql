@@ -20,7 +20,7 @@ select pg_temp.check(public.subscription_price(:'uy') = (select price_uy from pl
 select pg_temp.check(public.subscription_price(:'es') = (select price_es from platform_settings), 'España paga el precio de España');
 select public.mp_attach(:'uy', 'pre-uy', public.subscription_price(:'uy'));
 select pg_temp.check((select cobro_pais = 'UY' and price = 600 and not intro_price from businesses where id = :'uy'), 'la suscripción queda anotada en la cuenta de Uruguay, sin precio de lanzamiento');
-select public.mp_pay_month(:'es', 'stripe-cs_1', 15);
+select public.mp_pay_month(:'es', 'paddle-txn_1', 15);
 select pg_temp.check((select price = 15 and paid_until > now() + interval '29 days' from businesses where id = :'es'), 'un mes pagado en España guarda 15 € y suma 30 días');
 update platform_settings set price_uy = 700;
 select pg_temp.check(public.subscription_price(:'uy') = 600, 'quien ya está suscripto en Uruguay mantiene su precio');

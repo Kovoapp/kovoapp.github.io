@@ -1,6 +1,6 @@
 // Lógica de las funciones de Mercado Pago. Está en JavaScript común (sin nada de Deno)
 // para poder probarla con Node: tests/mp.test.mjs.
-import * as stripe from "./stripe.js";
+import * as paddle from "./paddle.js";
 const MP = "https://api.mercadopago.com";
 export const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -8,7 +8,7 @@ export const cors = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const SITIO = "https://appkovo.com/app/";
-// Cada país cobra con su cuenta: Argentina y Uruguay con Mercado Pago (cada una en su moneda), España con Stripe.
+// Cada país cobra con su cuenta: Argentina y Uruguay con Mercado Pago (cada una en su moneda), España con Paddle.
 const MONEDA = { AR: "ARS", UY: "UYU" };
 const tokenDe = (env, pais) => pais === "UY" ? env.MP_ACCESS_TOKEN_UY : env.MP_ACCESS_TOKEN;
 
@@ -56,7 +56,7 @@ export async function crearSuscripcion({ env, fetch: fetchFn, authHeader, body }
   if (!biz) return res(404, { error: "no_existe" });
   // Revisar y cancelar van a la cuenta donde se hizo la suscripción; suscribir y pagar, a la del país de hoy.
   const pais = ["revisar", "cancelar"].includes(body.action) ? (biz.cobro_pais || "AR") : (biz.pais || "AR");
-  if (pais === "ES") return stripe.crear({ env, fetch: fetchFn, db, biz, user, body });
+  if (pais === "ES") return paddle.crear({ env, fetch: fetchFn, db, biz, user, body });
   if (!tokenDe(env, pais)) return res(500, { error: pais === "UY" ? "falta_mp_uruguay" : "falta_mp_access_token" });
   const { mp } = clientes(env, fetchFn, pais);
   const moneda = MONEDA[pais] || "ARS";
@@ -176,8 +176,8 @@ async function aplicar(mp, db, pre, cuota) {
   return { ok, status: pre.status, precio };
 }
 
-// Los avisos de Stripe (España) los recibe la función stripe-webhook.
-export async function procesarAvisoStripe({ env, fetch: fetchFn, body }) {
+// Los avisos de Paddle (España) los recibe la función paddle-webhook.
+export async function procesarAvisoPaddle({ env, fetch: fetchFn, body }) {
   const { db } = clientes(env, fetchFn);
-  return stripe.procesarAviso({ env, fetch: fetchFn, db, body });
+  return paddle.procesarAviso({ env, fetch: fetchFn, db, body });
 }

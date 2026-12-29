@@ -1,19 +1,18 @@
-// Prueba el cobro por país: Uruguay con el Mercado Pago de Uruguay y España con Stripe, con servicios falsos.
+// Prueba el cobro por país: Uruguay con el Mercado Pago de Uruguay y España con Paddle, con servicios falsos.
 // Uso: node tests/cobro-pais.test.mjs
-import { crearSuscripcion, procesarAviso, procesarAvisoStripe } from "../supabase/functions/_shared/mp.js";
-import { firmaValida } from "../supabase/functions/_shared/stripe.js";
+import { crearSuscripcion, procesarAviso, procesarAvisoPaddle } from "../supabase/functions/_shared/mp.js";
+import { firmaValida } from "../supabase/functions/_shared/paddle.js";
 
 const fails = [];
 const check = (ok, msg) => { console.log((ok ? "ok   " : "FAIL ") + msg); if (!ok) fails.push(msg) };
-const env = { SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "sb_secret_x", MP_ACCESS_TOKEN: "AR-TOKEN", MP_ACCESS_TOKEN_UY: "UY-TOKEN", STRIPE_SECRET_KEY: "sk_test_1" };
+const env = { SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "sb_secret_x", MP_ACCESS_TOKEN: "AR-TOKEN", MP_ACCESS_TOKEN_UY: "UY-TOKEN", PADDLE_API_KEY: "pdl_test", PADDLE_PRODUCT_ID: "pro_kovo" };
 const B = "11111111-2222-3333-4444-555555555555";
 
-function falso({ pais = "UY", cobro = null, precio = 600, trial = Date.now() + 5 * 864e5, sub = {}, sesion = {} } = {}) {
+function falso({ pais = "UY", cobro = null, precio = 600, trial = Date.now() + 5 * 864e5, sub = {}, tx = {} } = {}) {
   const calls = [];
   const biz = { id: B, name: "Pelu Flor", trial_ends_at: new Date(trial).toISOString(), mp_preapproval_id: "sub-1", mp_status: "authorized", pais, cobro_pais: cobro };
   const fetch = async (url, opts = {}) => {
-    const form = opts.headers && /form-urlencoded/.test(opts.headers["Content-Type"] || "");
-    const body = opts.body ? (form ? Object.fromEntries(new URLSearchParams(opts.body)) : JSON.parse(opts.body)) : null;
+    const body = opts.body ? JSON.parse(opts.body) : null;
     calls.push({ url, method: opts.method || "GET", body, headers: opts.headers });
     const ok = j => ({ ok: true, status: 200, text: async () => JSON.stringify(j) });
     if (url.endsWith("/auth/v1/user")) return ok({ id: "u1", email: "flor@uy.com" });
@@ -24,10 +23,11 @@ function falso({ pais = "UY", cobro = null, precio = 600, trial = Date.now() + 5
     if (url === "https://api.mercadopago.com/preapproval") return ok({ id: "pre-uy", init_point: "https://mp.uy/pre-uy" });
     if (url === "https://api.mercadopago.com/checkout/preferences") return ok({ id: "pref-uy", init_point: "https://mp.uy/pref" });
     if (url.includes("api.mercadopago.com/preapproval/")) return ok({ id: "pre-uy", status: "authorized", external_reference: B, next_payment_date: "2027-01-20T10:00:00.000-03:00", summarized: { charged_quantity: 0 } });
-    if (url === "https://api.stripe.com/v1/checkout/sessions") return ok({ id: "cs_1", url: "https://checkout.stripe.com/cs_1" });
-    if (url.includes("api.stripe.com/v1/checkout/sessions/")) return ok({ id: "cs_1", mode: "subscription", subscription: "sub_1", payment_status: "paid", amount_total: 1500, metadata: { business_id: B }, ...sesion });
-    if (url.includes("api.stripe.com/v1/subscriptions/") && opts.method === "DELETE") return ok({ id: "sub_1", status: "canceled" });
-    if (url.includes("api.stripe.com/v1/subscriptions/")) return ok({ id: "sub_1", status: "active", metadata: { business_id: B }, items: { data: [{ current_period_end: 1800000000, price: { unit_amount: 1500 } }] }, ...sub });
+    const data = j => ok({ data: j });
+    if (url === "https://api.paddle.com/transactions") return data({ id: "txn_1", status: "ready" });
+    if (url.includes("api.paddle.com/transactions/")) return data({ id: "txn_1", status: "completed", subscription_id: "sub_1", custom_data: { business_id: B }, details: { totals: { total: "1500" } }, ...tx });
+    if (url.includes("api.paddle.com/subscriptions/") && url.endsWith("/cancel")) return data({ id: "sub_1", status: "canceled" });
+    if (url.includes("api.paddle.com/subscriptions/")) return data({ id: "sub_1", status: "active", custom_data: { business_id: B }, current_billing_period: { ends_at: "2027-02-01T00:00:00Z" }, items: [{ price: { unit_price: { amount: "1500", currency_code: "EUR" } } }], ...sub });
     throw new Error("no esperado " + url);
   };
   return { fetch, calls };
@@ -62,46 +62,53 @@ const pide = (f, action) => crearSuscripcion({ env, fetch: f.fetch, authHeader: 
   const out = await procesarAviso({ env, fetch: f.fetch, url: "https://x/functions/v1/mp-webhook?pais=UY&type=preapproval&data.id=pre-uy", body: {} });
   check(out.body.ok && f.calls.find(c => c.url.includes("mercadopago")).headers.Authorization === "Bearer UY-TOKEN", "el aviso de Uruguay se revisa con la cuenta de Uruguay");
 }
-{ // España: Stripe en euros
+{ // España: Paddle en euros
   const f = falso({ pais: "ES", precio: 15 });
   const out = await pide(f, "suscribir");
-  const s = llamado(f.calls, "/v1/checkout/sessions");
-  check(out.status === 200 && out.body.init_point === "https://checkout.stripe.com/cs_1", "España se suscribe con Stripe");
-  check(s.body.mode === "subscription" && s.body["line_items[0][price_data][currency]"] === "eur" && s.body["line_items[0][price_data][unit_amount]"] === "1500" && s.body["line_items[0][price_data][recurring][interval]"] === "month", "15 € por mes");
-  check(s.body["subscription_data[metadata][business_id]"] === B && Number(s.body["subscription_data[trial_end]"]) > Date.now() / 1000, "con el negocio, y el primer cobro cuando termina la prueba");
-  const f2 = falso({ pais: "ES", precio: 15, trial: Date.now() + 864e5 });
+  const t = llamado(f.calls, "/transactions");
+  const it = t.body.items[0].price;
+  check(out.status === 200 && out.body.init_point.startsWith("https://appkovo.com/pagar/?txn=txn_1") && out.body.init_point.includes("email=flor%40uy.com"), "España se suscribe con Paddle desde la página de pago de appkovo.com");
+  check(t.headers.Authorization === "Bearer pdl_test" && it.product_id === "pro_kovo", "con la clave y el producto de Paddle");
+  check(it.unit_price.amount === "1500" && it.unit_price.currency_code === "EUR" && it.billing_cycle.interval === "month", "15 € por mes");
+  check(t.body.custom_data.business_id === B && it.trial_period && it.trial_period.interval === "day" && it.trial_period.frequency >= 4, "con el negocio, y el primer cobro cuando termina la prueba");
+  const f2 = falso({ pais: "ES", precio: 15, trial: Date.now() - 864e5 });
   await pide(f2, "suscribir");
-  check(!llamado(f2.calls, "/v1/checkout/sessions").body["subscription_data[trial_end]"], "si falta menos de 2 días de prueba, cobra enseguida");
+  check(!llamado(f2.calls, "/transactions").body.items[0].price.trial_period, "con la prueba vencida cobra enseguida");
   const f3 = falso({ pais: "ES", precio: 15 });
-  await pide(f3, "pagar_mes");
-  check(llamado(f3.calls, "/v1/checkout/sessions").body.mode === "payment", "pagar un mes es un pago único de Stripe");
+  const m = await pide(f3, "pagar_mes");
+  check(!llamado(f3.calls, "/transactions").body.items[0].price.billing_cycle && m.body.init_point.includes("vuelta=pago%3Dok"), "pagar un mes es un pago único de Paddle");
   const f4 = falso({ pais: "ES", cobro: "ES" });
   const c = await pide(f4, "cancelar");
-  check(c.body.status === "cancelled" && f4.calls.some(x => x.method === "DELETE"), "cancelar da de baja la suscripción en Stripe");
+  check(c.body.status === "cancelled" && llamado(f4.calls, "/cancel").body.effective_from === "immediately", "cancelar da de baja la suscripción en Paddle");
   check(llamado(f4.calls, "/rpc/mp_apply").body.p_status === "cancelled", "y lo anota en el negocio");
+  const f5 = falso({ pais: "ES" });
+  const sinClave = await crearSuscripcion({ env: { ...env, PADDLE_API_KEY: "" }, fetch: f5.fetch, authHeader: "Bearer x", body: { business_id: B, action: "suscribir" } });
+  check(sinClave.status === 500 && sinClave.body.error === "falta_paddle", "sin la clave de Paddle avisa en vez de cobrar");
 }
-{ // Avisos de Stripe
+{ // Avisos de Paddle
   let f = falso({ pais: "ES" });
-  let out = await procesarAvisoStripe({ env, fetch: f.fetch, body: { type: "checkout.session.completed", data: { object: { id: "cs_1" } } } });
+  let out = await procesarAvisoPaddle({ env, fetch: f.fetch, body: { event_type: "transaction.completed", data: { id: "txn_1" } } });
   check(llamado(f.calls, "/rpc/mp_attach").body.p_preapproval === "sub_1" && llamado(f.calls, "/rpc/mp_attach").body.p_price === 15, "al terminar el pago guarda la suscripción y el precio");
-  const ap = llamado(f.calls, "/rpc/mp_apply").body;
-  check(out.body.status === "authorized" && ap.p_next === new Date(1800000000e3).toISOString(), "y la marca activa hasta el fin del período");
-  f = falso({ pais: "ES", sesion: { mode: "payment", subscription: null } });
-  out = await procesarAvisoStripe({ env, fetch: f.fetch, body: { type: "checkout.session.completed", data: { object: { id: "cs_1" } } } });
-  check(llamado(f.calls, "/rpc/mp_pay_month").body.p_amount === 15 && out.body.mes, "un mes pagado suma 30 días");
+  check(out.body.status === "authorized" && llamado(f.calls, "/rpc/mp_apply").body.p_next === "2027-02-01T00:00:00Z", "y la marca activa hasta el fin del período");
+  f = falso({ pais: "ES", tx: { subscription_id: null } });
+  out = await procesarAvisoPaddle({ env, fetch: f.fetch, body: { event_type: "transaction.completed", data: { id: "txn_1" } } });
+  check(llamado(f.calls, "/rpc/mp_pay_month").body.p_amount === 15 && llamado(f.calls, "/rpc/mp_pay_month").body.p_payment === "paddle-txn_1" && out.body.mes, "un mes pagado suma 30 días");
   f = falso({ pais: "ES", sub: { status: "past_due" } });
-  out = await procesarAvisoStripe({ env, fetch: f.fetch, body: { type: "invoice.payment_failed", data: { object: { subscription: "sub_1" } } } });
-  check(out.body.status === "paused", "si no pudo cobrar la cuota, queda pausada");
+  out = await procesarAvisoPaddle({ env, fetch: f.fetch, body: { event_type: "subscription.past_due", data: { id: "sub_1" } } });
+  check(out.body.status === "paused" && !llamado(f.calls, "/rpc/mp_attach"), "si no pudo cobrar la cuota, queda pausada");
+  f = falso({ pais: "ES", sub: { status: "canceled" } });
+  out = await procesarAvisoPaddle({ env, fetch: f.fetch, body: { event_type: "subscription.canceled", data: { id: "sub_1" } } });
+  check(out.body.status === "cancelled", "una cancelación desde Paddle queda anotada");
   f = falso({ pais: "ES" });
-  out = await procesarAvisoStripe({ env, fetch: f.fetch, body: { type: "customer.created", data: { object: {} } } });
+  out = await procesarAvisoPaddle({ env, fetch: f.fetch, body: { event_type: "customer.created", data: {} } });
   check(out.body.ignorado === "customer.created" && !llamado(f.calls, "/rpc/mp_apply"), "los avisos que no importan se ignoran");
 }
-{ // Firma de Stripe
-  const sec = "whsec_prueba", raw = '{"type":"x"}', t = Math.floor(Date.now() / 1000);
+{ // Firma de Paddle
+  const sec = "pdl_ntfset_prueba", raw = '{"event_type":"x"}', t = Math.floor(Date.now() / 1000);
   const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(sec), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const hex = [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(`${t}.${raw}`)))].map(x => x.toString(16).padStart(2, "0")).join("");
-  check(await firmaValida(raw, `t=${t},v1=${hex}`, sec), "acepta un aviso firmado por Stripe");
-  check(!await firmaValida(raw + " ", `t=${t},v1=${hex}`, sec) && !await firmaValida(raw, `t=${t - 3600},v1=${hex}`, sec), "rechaza uno cambiado o viejo");
+  const hex = [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(`${t}:${raw}`)))].map(x => x.toString(16).padStart(2, "0")).join("");
+  check(await firmaValida(raw, `ts=${t};h1=${hex}`, sec), "acepta un aviso firmado por Paddle");
+  check(!await firmaValida(raw + " ", `ts=${t};h1=${hex}`, sec) && !await firmaValida(raw, `ts=${t - 3600};h1=${hex}`, sec), "rechaza uno cambiado o viejo");
 }
 if (fails.length) { console.log(`\n${fails.length} fallaron`); process.exit(1) }
 console.log("\nTodo bien");

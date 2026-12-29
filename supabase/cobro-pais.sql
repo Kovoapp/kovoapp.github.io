@@ -1,7 +1,7 @@
 -- Cobro de la suscripción según el país del negocio:
 --   Argentina: Mercado Pago de Argentina, en pesos argentinos (como siempre).
 --   Uruguay:   Mercado Pago de Uruguay, en pesos uruguayos.
---   España:    Stripe, en euros.
+--   España:    Paddle, en euros (Paddle cobra en nombre de Kovo y se encarga del IVA).
 -- Cada país tiene su precio fijo (platform_settings.price_uy y price_es). El precio de lanzamiento
 -- (founder_price) es solo para Argentina. Necesita pagos.sql y pago-mes.sql. Se puede correr las veces que quieras.
 

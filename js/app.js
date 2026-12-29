@@ -346,12 +346,12 @@ async function revisarPago(forzar) {
   const { data, error } = await sb.functions.invoke("mp-suscribir", { body: { business_id: biz.id, action: "revisar" } });
   if (!error && data && data.status && (data.status !== biz.mp_status || porVencer)) reloadRefs();
 }
-// Con quién se paga la suscripción: Mercado Pago en Argentina y Uruguay, Stripe en España.
-const proveedor = () => paisBiz() === "ES" ? "Stripe" : "Mercado Pago";
+// Con quién se paga la suscripción: Mercado Pago en Argentina y Uruguay, Paddle en España.
+const proveedor = () => paisBiz() === "ES" ? "Paddle" : "Mercado Pago";
 // Por qué no se pudo abrir el pago, en palabras del dueño.
 async function errorCobro(error, data) {
   let m = (data && data.error) || ""; try { m = m || (await error.context.json()).error || "" } catch { }
-  if (m === "falta_mp_uruguay" || m === "falta_stripe") return "Todavía no se puede pagar desde " + PAISES[paisBiz()] + ". Escribinos y lo resolvemos.";
+  if (m === "falta_mp_uruguay" || m === "falta_paddle") return "Todavía no se puede pagar desde " + PAISES[paisBiz()] + ". Escribinos y lo resolvemos.";
   return "No se pudo conectar con " + proveedor() + ". Probá de nuevo en un momento.";
 }
 async function suscribir() {
@@ -1620,7 +1620,7 @@ async function leerImport(file) {
   const box = $("pimpRes"); box.textContent = "Leyendo " + file.name + "…"; importar = null;
   let res;
   try {
-    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=33");
+    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=34");
     res = armarProductos(await leerPlanilla(file));
   } catch (e) {
     box.innerHTML = ""; const d = document.createElement("div"); d.className = "imp-err";
