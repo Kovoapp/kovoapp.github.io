@@ -5,7 +5,7 @@ name: Publicar funciones de Supabase
 on:
   push:
     branches: [main]
-    paths: ["supabase/functions/**"]
+    paths: ["supabase/functions/**", ".github/workflows/functions.yml"]
   workflow_dispatch:
 
 jobs:
@@ -26,6 +26,6 @@ jobs:
             exit 0
           fi
           # Verifican la sesión por su cuenta (los webhooks los llaman Mercado Pago y Paddle).
-          supabase functions deploy mp-suscribir --project-ref "$PROJECT_REF" --no-verify-jwt --use-api
-          supabase functions deploy mp-webhook --project-ref "$PROJECT_REF" --no-verify-jwt --use-api
-          supabase functions deploy paddle-webhook --project-ref "$PROJECT_REF" --no-verify-jwt --use-api
+          supabase --yes functions deploy mp-suscribir --project-ref "$PROJECT_REF" --no-verify-jwt --use-api
+          supabase --yes functions deploy mp-webhook --project-ref "$PROJECT_REF" --no-verify-jwt --use-api
+          supabase --yes functions deploy paddle-webhook --project-ref "$PROJECT_REF" --no-verify-jwt --use-api
