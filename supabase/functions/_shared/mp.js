@@ -1,5 +1,6 @@
 // Lógica de las funciones de Mercado Pago. Está en JavaScript común (sin nada de Deno)
 // para poder probarla con Node: tests/mp.test.mjs.
+import * as stripe from "./stripe.js";
 const MP = "https://api.mercadopago.com";
 export const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -7,13 +8,16 @@ export const cors = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const SITIO = "https://appkovo.com/app/";
+// Cada país cobra con su cuenta: Argentina y Uruguay con Mercado Pago (cada una en su moneda), España con Stripe.
+const MONEDA = { AR: "ARS", UY: "UYU" };
+const tokenDe = (env, pais) => pais === "UY" ? env.MP_ACCESS_TOKEN_UY : env.MP_ACCESS_TOKEN;
 
-function clientes(env, fetchFn) {
+function clientes(env, fetchFn, pais = "AR") {
   const leer = async r => { const t = await r.text(); try { return t ? JSON.parse(t) : null } catch { return t } };
   const mp = async (path, opts = {}) => {
     const r = await fetchFn(MP + path, {
       method: opts.method || "GET",
-      headers: { Authorization: "Bearer " + env.MP_ACCESS_TOKEN, "Content-Type": "application/json" },
+      headers: { Authorization: "Bearer " + tokenDe(env, pais), "Content-Type": "application/json" },
       body: opts.body ? JSON.stringify(opts.body) : undefined,
     });
     const j = await leer(r);
@@ -38,8 +42,7 @@ const res = (status, body) => ({ status, body });
 
 // La llama la app (Ajustes → Mi plan). body: { business_id, action: "suscribir" | "pagar_mes" | "cancelar" | "revisar", payer_email? }
 export async function crearSuscripcion({ env, fetch: fetchFn, authHeader, body }) {
-  const { mp, db } = clientes(env, fetchFn);
-  if (!env.MP_ACCESS_TOKEN) return res(500, { error: "falta_mp_access_token" });
+  const { db } = clientes(env, fetchFn);
   if (!authHeader) return res(401, { error: "sin_sesion" });
   const b = body && body.business_id;
   if (!b) return res(400, { error: "falta_negocio" });
@@ -49,8 +52,15 @@ export async function crearSuscripcion({ env, fetch: fetchFn, authHeader, body }
   const rol = await db("/rest/v1/rpc/my_role", { method: "POST", auth: authHeader, body: { b } });
   if (rol !== "owner") return res(403, { error: "solo_el_duenio" });
 
-  const [biz] = await db(`/rest/v1/businesses?id=eq.${encodeURIComponent(b)}&select=id,name,trial_ends_at,mp_preapproval_id,mp_status`);
+  const [biz] = await db(`/rest/v1/businesses?id=eq.${encodeURIComponent(b)}&select=id,name,trial_ends_at,mp_preapproval_id,mp_status,pais,cobro_pais`);
   if (!biz) return res(404, { error: "no_existe" });
+  // Revisar y cancelar van a la cuenta donde se hizo la suscripción; suscribir y pagar, a la del país de hoy.
+  const pais = ["revisar", "cancelar"].includes(body.action) ? (biz.cobro_pais || "AR") : (biz.pais || "AR");
+  if (pais === "ES") return stripe.crear({ env, fetch: fetchFn, db, biz, user, body });
+  if (!tokenDe(env, pais)) return res(500, { error: pais === "UY" ? "falta_mp_uruguay" : "falta_mp_access_token" });
+  const { mp } = clientes(env, fetchFn, pais);
+  const moneda = MONEDA[pais] || "ARS";
+  const aviso = env.SUPABASE_URL + "/functions/v1/mp-webhook" + (pais === "AR" ? "" : "?pais=" + pais);
 
   // Revisar: le pregunta a Mercado Pago cómo está la suscripción, por si el aviso no llegó.
   if (body.action === "revisar") {
@@ -81,18 +91,18 @@ export async function crearSuscripcion({ env, fetch: fetchFn, authHeader, body }
     const pref = await mp("/checkout/preferences", {
       method: "POST",
       body: {
-        items: [{ id: "kovo-mes", title: `Kovo · 1 mes · ${biz.name}`.slice(0, 120), quantity: 1, unit_price: price, currency_id: "ARS" }],
+        items: [{ id: "kovo-mes", title: `Kovo · 1 mes · ${biz.name}`.slice(0, 120), quantity: 1, unit_price: price, currency_id: moneda }],
         external_reference: "mes:" + b,
         payer: { email: (body.payer_email || user.email || "").trim() || undefined },
         back_urls: { success: (env.SITE_URL || SITIO) + "?pago=ok", pending: (env.SITE_URL || SITIO) + "?pago=pendiente", failure: env.SITE_URL || SITIO },
         auto_return: "approved",
-        notification_url: env.SUPABASE_URL + "/functions/v1/mp-webhook",
+        notification_url: aviso,
         statement_descriptor: "KOVO",
       },
     });
     return res(200, { init_point: pref.init_point, price });
   }
-  const auto = { frequency: 1, frequency_type: "months", transaction_amount: price, currency_id: "ARS" };
+  const auto = { frequency: 1, frequency_type: "months", transaction_amount: price, currency_id: moneda };
   // Durante la prueba gratis, el primer cobro se hace cuando termina la prueba.
   if (biz.trial_ends_at && new Date(biz.trial_ends_at) - Date.now() > 10 * 60e3) auto.start_date = new Date(biz.trial_ends_at).toISOString();
   const pre = await mp("/preapproval", {
@@ -113,8 +123,11 @@ export async function crearSuscripcion({ env, fetch: fetchFn, authHeader, body }
 // La llama Mercado Pago cada vez que cambia una suscripción o se cobra una cuota.
 // No se confía en lo que dice el aviso: se vuelve a consultar a Mercado Pago con nuestra clave.
 export async function procesarAviso({ env, fetch: fetchFn, url, body }) {
-  const { mp, db } = clientes(env, fetchFn);
   const q = new URL(url).searchParams;
+  // Los avisos de la cuenta de Uruguay llegan con ?pais=UY (así se configura en esa cuenta).
+  const pais = q.get("pais") === "UY" ? "UY" : "AR";
+  if (!tokenDe(env, pais)) return res(500, { error: "falta_token_" + pais });
+  const { mp, db } = clientes(env, fetchFn, pais);
   const tipo = String((body && (body.type || body.topic)) || q.get("type") || q.get("topic") || "");
   const id = String((body && body.data && body.data.id) || q.get("data.id") || q.get("id") || "");
   if (!id) return res(200, { ignorado: "sin_id" });
@@ -161,4 +174,10 @@ async function aplicar(mp, db, pre, cuota) {
     }
   }
   return { ok, status: pre.status, precio };
+}
+
+// Los avisos de Stripe (España) los recibe la función stripe-webhook.
+export async function procesarAvisoStripe({ env, fetch: fetchFn, body }) {
+  const { db } = clientes(env, fetchFn);
+  return stripe.procesarAviso({ env, fetch: fetchFn, db, body });
 }

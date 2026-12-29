@@ -25,6 +25,7 @@ jobs:
             echo "::warning::Falta el secreto SUPABASE_ACCESS_TOKEN. Las funciones no se publicaron."
             exit 0
           fi
-          # Las dos verifican la sesión por su cuenta (mp-webhook la llama Mercado Pago).
+          # Verifican la sesión por su cuenta (los webhooks los llaman Mercado Pago y Stripe).
           supabase functions deploy mp-suscribir --project-ref "$PROJECT_REF" --no-verify-jwt --use-api
           supabase functions deploy mp-webhook --project-ref "$PROJECT_REF" --no-verify-jwt --use-api
+          supabase functions deploy stripe-webhook --project-ref "$PROJECT_REF" --no-verify-jwt --use-api

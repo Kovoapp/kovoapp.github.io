@@ -261,14 +261,14 @@ async function enter() {
   // Volviendo de Mercado Pago: el aviso de pago puede tardar unos segundos en llegar.
   if (/suscripcion=ok/.test(location.search)) {
     history.replaceState(null, "", location.pathname);
-    toast("¡Gracias! Mercado Pago está confirmando tu suscripción.");
+    toast("¡Gracias! " + proveedor() + " está confirmando tu suscripción.");
     revisarPago(true);
   }
   // Volviendo de pagar un mes: el mes se suma cuando llega el aviso de Mercado Pago.
   const pago = /pago=(ok|pendiente)/.exec(location.search);
   if (pago) {
     history.replaceState(null, "", location.pathname);
-    toast(pago[1] === "ok" ? "¡Gracias! En cuanto Mercado Pago confirme el pago se suma el mes." : "Cuando pagues, el mes se suma solo.");
+    toast(pago[1] === "ok" ? "¡Gracias! En cuanto " + proveedor() + " confirme el pago se suma el mes." : "Cuando pagues, el mes se suma solo.");
     if (pago[1] === "ok") [5e3, 15e3, 40e3].forEach(t => setTimeout(reloadRefs, t));
   }
 }
@@ -295,22 +295,29 @@ function pintaPlan() {
 async function renderPlan() {
   if (role !== "owner") return;
   const [{ data: precio }, { data: cfg }] = await Promise.all([sb.rpc("subscription_price", { b: biz.id }), sb.from("platform_settings").select("regular_price").eq("id", 1).single()]);
-  const pesos = n => "$" + Number(n || 0).toLocaleString("es-AR");
-  const normal = cfg ? Number(cfg.regular_price) : Number(precio);
-  // Precio de lanzamiento: solo el primer mes, después el precio normal.
-  const lanzamiento = biz.mp_status === "authorized" ? biz.intro_price : Number(precio) < normal;
+  const pais = paisBiz(), prov = proveedor();
+  // El precio en la moneda del país: pesos argentinos, pesos uruguayos o euros.
+  const pesos = n => { const t = Number(n || 0).toLocaleString("es-AR"); return pais === "ES" ? t + " €" : pais === "UY" ? "$U " + t : "$" + t };
+  const normal = pais === "AR" && cfg ? Number(cfg.regular_price) : Number(precio);
+  // Precio de lanzamiento (solo en Argentina): el primer mes, después el precio normal.
+  const lanzamiento = pais !== "AR" ? false : biz.mp_status === "authorized" ? biz.intro_price : Number(precio) < normal;
+  $("planEmailTit").textContent = "Email de tu cuenta de " + prov;
+  $("planBtn").textContent = "Suscribirme con " + prov;
+  $("planMesTxt").textContent = pais === "ES" ? "¿Preferís no suscribirte? Pagá de a un mes con tarjeta. Cada mes lo pagás vos."
+    : pais === "UY" ? "¿No tenés tarjeta de crédito? Pagá de a un mes con dinero en tu cuenta de Mercado Pago, débito o efectivo (Abitab, Redpagos). Cada mes lo pagás vos."
+    : "¿No tenés tarjeta de crédito? Pagá de a un mes con dinero en tu cuenta de Mercado Pago, débito o efectivo (Rapipago, Pago Fácil). Cada mes lo pagás vos.";
   const $p = lanzamiento ? pesos(precio) + " el primer mes y después " + pesos(normal) : pesos(precio);
   let estado, detalle, suscribir = true, cancelar = false;
   if (biz.plan === "free") { estado = "Acceso sin cargo"; detalle = "Tu negocio usa la caja sin pagar suscripción."; suscribir = false }
   else if (biz.mp_status === "authorized") {
     estado = "Suscripción activa"; suscribir = false; cancelar = true;
     detalle = (futuro(biz.trial_ends_at) ? "El primer cobro es el " + fechaCorta(biz.trial_ends_at) + ", cuando termina la prueba. " : "")
-      + "Mercado Pago te cobra " + $p + " por mes de forma automática.";
+      + prov + " te cobra " + $p + " por mes de forma automática.";
   } else if (futuro(biz.paid_until) && !["cancelled", "paused"].includes(biz.mp_status)) {
     estado = "Mes pagado";
     detalle = "Podés usar la caja hasta el " + fechaCorta(biz.paid_until) + ". Para seguir después, pagá otro mes o suscribite (" + $p + " por mes).";
   } else if (biz.mp_status === "pending") {
-    estado = "Esperando la confirmación de Mercado Pago";
+    estado = "Esperando la confirmación de " + prov;
     detalle = "Si no terminaste el pago, podés volver a intentarlo.";
   } else if (futuro(biz.trial_ends_at)) {
     const left = diasHasta(biz.trial_ends_at);
@@ -339,22 +346,30 @@ async function revisarPago(forzar) {
   const { data, error } = await sb.functions.invoke("mp-suscribir", { body: { business_id: biz.id, action: "revisar" } });
   if (!error && data && data.status && (data.status !== biz.mp_status || porVencer)) reloadRefs();
 }
+// Con quién se paga la suscripción: Mercado Pago en Argentina y Uruguay, Stripe en España.
+const proveedor = () => paisBiz() === "ES" ? "Stripe" : "Mercado Pago";
+// Por qué no se pudo abrir el pago, en palabras del dueño.
+async function errorCobro(error, data) {
+  let m = (data && data.error) || ""; try { m = m || (await error.context.json()).error || "" } catch { }
+  if (m === "falta_mp_uruguay" || m === "falta_stripe") return "Todavía no se puede pagar desde " + PAISES[paisBiz()] + ". Escribinos y lo resolvemos.";
+  return "No se pudo conectar con " + proveedor() + ". Probá de nuevo en un momento.";
+}
 async function suscribir() {
   const email = $("planEmail").value.trim();
-  if (email && !/^\S+@\S+\.\S+$/.test(email)) return aviso("Revisá el email de Mercado Pago.");
-  $("planBtn").disabled = true; $("planBtn").textContent = "Abriendo Mercado Pago...";
+  if (email && !/^\S+@\S+\.\S+$/.test(email)) return aviso("Revisá el email de " + proveedor() + ".");
+  $("planBtn").disabled = true; $("planBtn").textContent = "Abriendo " + proveedor() + "...";
   const { data, error } = await sb.functions.invoke("mp-suscribir", { body: { business_id: biz.id, action: "suscribir", payer_email: email || undefined } });
-  $("planBtn").disabled = false; $("planBtn").textContent = "Suscribirme con Mercado Pago";
-  if (error || !data || !data.init_point) return aviso("No se pudo conectar con Mercado Pago. Probá de nuevo en un momento.");
+  $("planBtn").disabled = false; $("planBtn").textContent = "Suscribirme con " + proveedor();
+  if (error || !data || !data.init_point) return aviso(await errorCobro(error, data));
   location.href = data.init_point;
 }
 async function pagarMes() {
   const email = $("planEmail").value.trim();
-  if (email && !/^\S+@\S+\.\S+$/.test(email)) return aviso("Revisá el email de Mercado Pago.");
-  $("planMes").disabled = true; $("planMes").textContent = "Abriendo Mercado Pago...";
+  if (email && !/^\S+@\S+\.\S+$/.test(email)) return aviso("Revisá el email de " + proveedor() + ".");
+  $("planMes").disabled = true; $("planMes").textContent = "Abriendo " + proveedor() + "...";
   const { data, error } = await sb.functions.invoke("mp-suscribir", { body: { business_id: biz.id, action: "pagar_mes", payer_email: email || undefined } });
   $("planMes").disabled = false; $("planMes").textContent = "Pagar un mes";
-  if (error || !data || !data.init_point) return aviso("No se pudo conectar con Mercado Pago. Probá de nuevo en un momento.");
+  if (error || !data || !data.init_point) return aviso(await errorCobro(error, data));
   location.href = data.init_point;
 }
 async function cancelarSuscripcion() {
@@ -363,7 +378,7 @@ async function cancelarSuscripcion() {
   if (error) {
     // El motivo que devolvió el servidor ayuda a saber qué pasó.
     let motivo = ""; try { motivo = (await error.context.json()).error || "" } catch {}
-    return aviso("No se pudo cancelar. Probá de nuevo o cancelala desde tu cuenta de Mercado Pago." + (motivo ? ` (detalle: ${motivo})` : ""));
+    return aviso("No se pudo cancelar. Probá de nuevo o cancelala desde tu cuenta de " + proveedor() + "." + (motivo ? ` (detalle: ${motivo})` : ""));
   }
   toast("Suscripción cancelada"); reloadRefs();
 }
@@ -1436,7 +1451,7 @@ async function cargarAdmin() {
   $("adminStats").textContent = `${pl(uc.data ?? 0, "usuario", "usuarios")} · ${pl(negocios.length, "negocio", "negocios")} · ${activos} pagando`;
   adminNegocios = negocios;
   const { data: ps } = await sb.from("platform_settings").select("*").eq("id", 1).single();
-  if (ps) { $("admSlots").value = ps.founder_slots; $("admFounder").value = ps.founder_price; $("admRegular").value = ps.regular_price }
+  if (ps) { $("admSlots").value = ps.founder_slots; $("admFounder").value = ps.founder_price; $("admRegular").value = ps.regular_price; $("admUy").value = ps.price_uy ?? ""; $("admEs").value = ps.price_es ?? "" }
   const box = $("adminCodes"); box.innerHTML = "";
   (cs.data || []).forEach(sc => {
     const r = document.createElement("div"); r.className = "item";
@@ -1605,7 +1620,7 @@ async function leerImport(file) {
   const box = $("pimpRes"); box.textContent = "Leyendo " + file.name + "…"; importar = null;
   let res;
   try {
-    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=32");
+    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=33");
     res = armarProductos(await leerPlanilla(file));
   } catch (e) {
     box.innerHTML = ""; const d = document.createElement("div"); d.className = "imp-err";
@@ -1916,6 +1931,11 @@ function wireOnce() {
   $("admPrecios").onclick = async () => {
     const v = { founder_slots: parseInt($("admSlots").value), founder_price: parseFloat($("admFounder").value), regular_price: parseFloat($("admRegular").value) };
     if (!(v.founder_slots >= 0 && v.founder_price > 0 && v.regular_price > 0)) return aviso("Revisá los precios.");
+    // Los precios de Uruguay y España van solo si la base ya los tiene (supabase/cobro-pais.sql).
+    if ($("admUy").value !== "" || $("admEs").value !== "") {
+      v.price_uy = parseFloat($("admUy").value); v.price_es = parseFloat($("admEs").value);
+      if (!(v.price_uy > 0 && v.price_es > 0)) return aviso("Revisá los precios de Uruguay y España.");
+    }
     const { error } = await sb.from("platform_settings").update(v).eq("id", 1);
     error ? aviso(errMsg(error)) : toast("Precios guardados");
   };
