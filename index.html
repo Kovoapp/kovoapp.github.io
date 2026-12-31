@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=35">
+<link rel="stylesheet" href="styles.css?v=36">
 </head>
 <body>
 
@@ -229,6 +229,35 @@
     <label class="row" hidden style="align-items:center;gap:10px;font-weight:500;flex-wrap:nowrap">
       <input id="cturnos" type="checkbox" style="width:22px;min-height:22px;flex:0 0 auto"> Usar turnos en este negocio
     </label>
+    <div id="pelWrap" hidden>
+      <h3 class="sect" style="margin-top:20px">Barberos</h3>
+      <div class="mu">Cargá a los que atienden. Cada uno tiene su agenda y tus clientes eligen con quién se cortan. Con su WhatsApp, le avisás cuando le agendan un turno.</div>
+      <div id="bLista" class="list-edit" style="margin-top:8px"></div>
+      <div class="t-2" style="margin-top:8px">
+        <div><label for="bNom" style="margin-top:0">Nombre</label><input id="bNom" maxlength="60" autocomplete="off" placeholder="Ej: Juan"></div>
+        <div><label for="bTel" style="margin-top:0">WhatsApp <span class="opt">(opcional)</span></label><input id="bTel" type="tel" inputmode="tel" maxlength="30" autocomplete="off"></div>
+      </div>
+      <button type="button" class="btn sm" id="bAdd">+ Agregar barbero</button>
+      <div class="ok" id="bMsg"></div>
+
+      <h3 class="sect" style="margin-top:20px">Servicios</h3>
+      <div class="mu">Los servicios típicos, listos para cargar: ponele el precio a los que hacés y tocá Agregar. Después los cambiás en Productos.</div>
+      <div id="sTip" class="s-tip"></div>
+      <button type="button" class="btn sm" id="sTipAdd">Agregar servicios</button>
+      <div class="ok" id="sTipMsg"></div>
+
+      <h3 class="sect" style="margin-top:20px">Clientes fieles</h3>
+      <div class="mu">Kovo cuenta cuántas veces vino cada cliente y te avisa en la agenda cuando le toca el regalo.</div>
+      <label class="row" style="align-items:center;gap:10px;font-weight:500;flex-wrap:nowrap">
+        <input id="fOn" type="checkbox" style="width:22px;min-height:22px;flex:0 0 auto"> Premiar a los clientes que vuelven
+      </label>
+      <div class="t-2">
+        <div><label for="fVis">Cada cuántas visitas</label><input id="fVis" type="number" inputmode="numeric" min="2" max="50" value="10"></div>
+        <div><label for="fPremio">Regalo</label><input id="fPremio" maxlength="60" placeholder="Ej: Un corte gratis"></div>
+      </div>
+      <button type="button" class="btn sm" id="fGuardar">Guardar</button>
+      <div class="ok" id="fMsg"></div>
+    </div>
     <div id="resWrap" hidden>
       <h3 class="sect" style="margin-top:20px">Turnos online</h3>
       <div class="mu">Un link para que tus clientes elijan día y hora libres desde el celular. El turno aparece solo en tu agenda, marcado como online.</div>
@@ -247,6 +276,7 @@
         <div><label for="rMin">Cada turno dura</label><select id="rMin"><option value="15">15 min</option><option value="20">20 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">1 hora</option><option value="90">1 h 30</option><option value="120">2 horas</option></select></div>
         <div><label for="rLug">Turnos a la vez</label><input id="rLug" type="number" inputmode="numeric" min="1" max="10"></div>
       </div>
+      <div class="mu" id="rLugNota" hidden style="margin-top:6px">Como cargaste barberos, cada uno da un turno a la vez y tus clientes eligen con quién.</div>
       <div class="mu" style="margin-top:10px">Los clientes eligen entre tus productos que se venden por unidad y no llevan stock (por ejemplo Corte o Color). Cargalos en Productos.</div>
       <button type="button" class="btn sm" id="rGuardar">Guardar turnos online</button>
       <div class="ok" id="rMsg"></div>
@@ -417,8 +447,21 @@
     <input id="tfecha" type="text">
     <div class="row t-nav"><button type="button" class="chip camb" id="tPrev">‹ Día anterior</button><button type="button" class="chip camb" id="tNext">Día siguiente ›</button></div>
     <div class="mu t-res" id="tRes"></div>
+    <div class="row t-barb" id="tBarb" hidden></div>
     <div id="tLista" class="t-lista"></div>
     <button type="button" class="btn" id="tNuevo">+ Nuevo turno</button>
+  </div>
+  <div class="card" id="eCard" hidden>
+    <h2 class="card-title">Lista de espera <span class="pill" id="eCant" hidden></span></h2>
+    <div class="mu">Los que quieren venir este día si se libera un lugar. Cuando alguien cancela, avisales por WhatsApp.</div>
+    <div class="note" id="eLibre" hidden></div>
+    <div id="eLista" class="t-lista"></div>
+    <div class="t-2" style="margin-top:8px">
+      <div><label for="eCli" style="margin-top:0">Nombre</label><input id="eCli" maxlength="80" autocomplete="off"></div>
+      <div><label for="eTel" style="margin-top:0">WhatsApp</label><input id="eTel" type="tel" inputmode="tel" maxlength="30" autocomplete="off"></div>
+    </div>
+    <button type="button" class="btn sm" id="eAdd">+ Anotar en la lista</button>
+    <div class="ok" id="eMsg"></div>
   </div>
   <div class="card" id="tForm" hidden>
     <h2 class="sect" id="tFormTit">Nuevo turno</h2>
@@ -438,11 +481,19 @@
     <datalist id="tservList"></datalist>
     <label for="tprecio">Precio ($) <span class="opt">(opcional)</span></label>
     <input id="tprecio" type="number" inputmode="decimal" placeholder="0">
-    <label for="tatiende">Atiende <span class="opt">(opcional)</span></label>
+    <label for="tatiende" id="tatLbl">Atiende <span class="opt">(opcional)</span></label>
+    <div class="row" id="tatChips" hidden></div>
     <input id="tatiende" list="tatList" autocomplete="off" maxlength="60" placeholder="Quién lo atiende">
     <datalist id="tatList"></datalist>
-    <label for="tnota">Nota <span class="opt">(opcional)</span></label>
-    <input id="tnota" autocomplete="off" maxlength="300">
+    <label for="tnota">Comentario <span class="opt">(opcional)</span></label>
+    <input id="tnota" autocomplete="off" maxlength="300" placeholder="Ej: platinado, tinte, viene con barba larga">
+    <div id="trepWrap">
+      <label for="trep">Repetir <span class="opt">(para clientes que vienen siempre)</span></label>
+      <div class="t-2">
+        <select id="trep"><option value="0">No se repite</option><option value="1">Cada semana</option><option value="2">Cada 2 semanas</option><option value="3">Cada 3 semanas</option><option value="4">Cada 4 semanas</option><option value="5">Cada 5 semanas</option><option value="6">Cada 6 semanas</option></select>
+        <select id="tveces" aria-label="Cuántas veces" hidden><option value="3">3 veces</option><option value="4">4 veces</option><option value="6" selected>6 veces</option><option value="8">8 veces</option><option value="12">12 veces</option></select>
+      </div>
+    </div>
     <div id="testWrap" hidden>
       <label>Estado</label>
       <div class="row" id="testado"></div>
@@ -573,8 +624,8 @@
 <div id="ticket"></div>
 <script>
   // Demo con datos de ejemplo (app/?demo): carga una base en memoria antes que la app.
-  if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="js/memoria.js?v=35"><\/script><script src="js/demo.js?v=35"><\/script>');
+  if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="js/memoria.js?v=36"><\/script><script src="js/demo.js?v=36"><\/script>');
 </script>
-<script type="module" src="js/app.js?v=35"></script>
+<script type="module" src="js/app.js?v=36"></script>
 </body>
 </html>

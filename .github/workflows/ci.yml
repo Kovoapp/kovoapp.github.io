@@ -64,3 +64,5 @@ jobs:
         run: node tests/rubro.mjs
       - name: Probar la página de pago de España
         run: node tests/pagar.mjs
+      - name: Probar lo de peluquería
+        run: node tests/peluqueria.mjs

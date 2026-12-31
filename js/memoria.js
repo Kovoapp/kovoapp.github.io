@@ -2,7 +2,7 @@
 // No aplica permisos: eso se prueba aparte en supabase/tests.
 window.crearMemoria = (opciones = {}) => {
   const uuid = () => crypto.randomUUID();
-  const db = { businesses: [], members: [], shops: [], payment_methods: [], clients: [], providers: [], products: [], sales: [], expenses: [], openings: [], invites: [], product_costs: [], sale_costs: [], fiados: [], turnos: [], notas: [], suggestions: [], platform_admins: [], platform_settings: [{ id: 1, founder_price: 15000, regular_price: 18000, founder_slots: 10, price_uy: 600, price_es: 15 }], fn_calls: [],
+  const db = { businesses: [], members: [], shops: [], payment_methods: [], clients: [], providers: [], products: [], sales: [], expenses: [], openings: [], invites: [], product_costs: [], sale_costs: [], fiados: [], turnos: [], notas: [], barberos: [], espera: [], suggestions: [], platform_admins: [], platform_settings: [{ id: 1, founder_price: 15000, regular_price: 18000, founder_slots: 10, price_uy: 600, price_es: 15 }], fn_calls: [],
     signup_codes: [{ code: "PRUEBA01", note: "", created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 30 * 864e5).toISOString(), used_by: null }] };
   let session = opciones.session || null; const listeners = [];
   const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") };
@@ -16,7 +16,9 @@ window.crearMemoria = (opciones = {}) => {
     openings: () => ({}), product_costs: () => ({}), sale_costs: () => ({}),
     fiados: () => ({ id: uuid(), kind: "pago", day: today(), created_at: new Date().toISOString(), created_by: session && session.user.id }),
     notas: () => ({ id: uuid(), hecha: false, created_at: new Date().toISOString(), created_by: session && session.user.id }),
-    turnos: () => ({ id: uuid(), origen: "local", minutos: 30, telefono: "", servicio: "", precio: null, atiende: "", nota: "", estado: "pendiente", sale_id: null, created_at: new Date().toISOString(), created_by: session && session.user.id }),
+    turnos: () => ({ id: uuid(), origen: "local", serie: null, avisado: false, confirmado: false, minutos: 30, telefono: "", servicio: "", precio: null, atiende: "", nota: "", estado: "pendiente", sale_id: null, created_at: new Date().toISOString(), created_by: session && session.user.id }),
+    barberos: () => ({ id: uuid(), telefono: "", activo: true, position: 0, created_at: new Date().toISOString() }),
+    espera: () => ({ id: uuid(), telefono: "", nota: "", origen: "local", avisado: false, created_at: new Date().toISOString(), created_by: session && session.user.id }),
     suggestions: () => ({ id: uuid(), created_at: new Date().toISOString(), done: false, user_id: session && session.user.id }), members: () => ({ created_at: new Date().toISOString(), display_name: "" }),
     signup_codes: () => ({ code: Math.random().toString(16).slice(2, 10).toUpperCase(), note: "", created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 30 * 864e5).toISOString(), used_by: null }),
     invites: () => ({ code: Math.random().toString(16).slice(2, 10).toUpperCase(), role: "cashier", created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 7 * 864e5).toISOString(), used_by: null })
@@ -96,18 +98,32 @@ window.crearMemoria = (opciones = {}) => {
       // Turnos online: imitan reservas_info, reservas_ocupado y reservar_turno (supabase/reservas.sql).
       const resB = sl => db.businesses.find(x => x.reservas && x.turnos && x.reservas_slug === String(sl || "").trim().toLowerCase());
       const aMin = h => { const [x, y] = h.split(":").map(Number); return x * 60 + y };
-      if (name === "reservas_info") { const b = resB(a.p_slug); return { data: b ? { nombre: b.name, horario: b.reservas_horario, hoy: today(), pais: b.pais || "AR", servicios: db.products.filter(p => p.business_id === b.id && p.unit === "u" && (p.stock ?? null) === null).map(p => ({ nombre: p.name, precio: p.price })).sort((x, y) => x.nombre.localeCompare(y.nombre)) } : null, error: null } }
-      if (name === "reservas_ocupado") { const b = resB(a.p_slug); return { data: b ? db.turnos.filter(t => t.business_id === b.id && t.day === a.p_day && t.estado !== "no_vino").map(t => ({ hora: t.hora, minutos: t.minutos })) : [], error: null } }
+      const barbs = b => db.barberos.filter(x => x.business_id === b.id && x.activo !== false).sort((x, y) => x.position - y.position);
+      if (name === "reservas_info") { const b = resB(a.p_slug); return { data: b ? { nombre: b.name, horario: b.reservas_horario, hoy: today(), pais: b.pais || "AR", servicios: db.products.filter(p => p.business_id === b.id && p.unit === "u" && (p.stock ?? null) === null).map(p => ({ nombre: p.name, precio: p.price })).sort((x, y) => x.nombre.localeCompare(y.nombre)), barberos: barbs(b).map(x => x.nombre) } : null, error: null } }
+      if (name === "reservas_ocupado") { const b = resB(a.p_slug); return { data: b ? db.turnos.filter(t => t.business_id === b.id && t.day === a.p_day && t.estado !== "no_vino").map(t => ({ hora: t.hora, minutos: t.minutos, atiende: t.atiende })) : [], error: null } }
       if (name === "reservar_turno") {
         const b = resB(a.p_slug); if (!b) return { data: null, error: { message: "reserva_cerrada" } };
         const h = b.reservas_horario, dur = h.minutos, ini = aMin(a.p_hora), fin = ini + dur;
         if (!String(a.p_cliente || "").trim()) return { data: null, error: { message: "reserva_sin_nombre" } };
         if (String(a.p_telefono || "").replace(/\D/g, "").length < 8) return { data: null, error: { message: "reserva_sin_telefono" } };
-        const n = db.turnos.filter(t => t.business_id === b.id && t.day === a.p_day && t.estado !== "no_vino" && aMin(t.hora) < fin && ini < aMin(t.hora) + t.minutos).length;
-        if (n >= (h.lugares || 1)) return { data: null, error: { message: "reserva_ocupado" } };
+        const pisa = db.turnos.filter(t => t.business_id === b.id && t.day === a.p_day && t.estado !== "no_vino" && aMin(t.hora) < fin && ini < aMin(t.hora) + t.minutos);
+        const bs = barbs(b), pide = String(a.p_barbero || "").trim();
+        if (pide && !bs.some(x => x.nombre === pide)) return { data: null, error: { message: "reserva_barbero" } };
+        if (pisa.length >= (bs.length || h.lugares || 1)) return { data: null, error: { message: "reserva_ocupado" } };
+        let quien = "";
+        if (bs.length) { const x = bs.find(x => (!pide || x.nombre === pide) && !pisa.some(t => t.atiende === x.nombre)); if (!x) return { data: null, error: { message: "reserva_ocupado" } }; quien = x.nombre }
         const p = db.products.find(x => x.business_id === b.id && x.name === a.p_servicio);
-        const t = { ...defaults.turnos(), business_id: b.id, day: a.p_day, hora: a.p_hora, minutos: dur, cliente: a.p_cliente.trim(), telefono: a.p_telefono.trim(), servicio: a.p_servicio || "", precio: p ? p.price : null, origen: "online", created_by: b.created_by };
+        const t = { ...defaults.turnos(), business_id: b.id, day: a.p_day, hora: a.p_hora, minutos: dur, cliente: a.p_cliente.trim(), telefono: a.p_telefono.trim(), servicio: a.p_servicio || "", precio: p ? p.price : null, atiende: quien, nota: String(a.p_comentario || "").trim().slice(0, 300), origen: "online", created_by: b.created_by };
         db.turnos.push(t); return { data: t.id, error: null };
+      }
+      if (name === "anotar_espera") {
+        const b = resB(a.p_slug); if (!b) return { data: null, error: { message: "reserva_cerrada" } };
+        if (!String(a.p_cliente || "").trim()) return { data: null, error: { message: "reserva_sin_nombre" } };
+        const tel = String(a.p_telefono || "").replace(/\D/g, "");
+        if (tel.length < 8) return { data: null, error: { message: "reserva_sin_telefono" } };
+        if (db.espera.some(e => e.business_id === b.id && e.day === a.p_day && e.telefono.replace(/\D/g, "") === tel)) return { data: null, error: { message: "espera_ya" } };
+        const e = { ...defaults.espera(), business_id: b.id, day: a.p_day, cliente: a.p_cliente.trim(), telefono: a.p_telefono.trim(), nota: String(a.p_nota || "").trim(), origen: "online", created_by: null };
+        db.espera.push(e); return { data: e.id, error: null };
       }
       if (name === "is_platform_admin") return { data: admin, error: null };
       if (name === "admin_user_count") return { data: admin ? new Set(db.members.map(m => m.user_id)).size : null, error: null };

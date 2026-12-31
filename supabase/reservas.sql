@@ -2,7 +2,7 @@
 -- Necesita turnos.sql. Si ya lo habías corrido, correlo de nuevo: ahora también guarda el país del negocio. El negocio lo activa en Ajustes → Turnos, con sus días, horario y duración.
 -- Quien entra al link no tiene cuenta: solo puede ver los horarios libres (sin nombres) y pedir un turno,
 -- siempre a través de las funciones de abajo, que revisan todo.
--- Se puede correr las veces que quieras.
+-- Se puede correr las veces que quieras. Si ya corriste peluqueria.sql, correlo de nuevo después de este.
 alter table public.businesses add column if not exists reservas boolean not null default false;
 alter table public.businesses add column if not exists reservas_slug text;
 alter table public.businesses add column if not exists reservas_horario jsonb not null
@@ -56,7 +56,8 @@ returns jsonb language sql stable security definer set search_path = public as $
 $$;
 
 -- Los horarios ocupados de un día, sin decir de quién son.
-create or replace function public.reservas_ocupado(p_slug text, p_day date)
+drop function if exists public.reservas_ocupado(text, date);
+create function public.reservas_ocupado(p_slug text, p_day date)
 returns table (hora text, minutos int) language sql stable security definer set search_path = public as $$
   select t.hora, t.minutos from turnos t join businesses b on b.id = t.business_id
   where b.reservas and b.turnos and b.reservas_slug = lower(btrim(p_slug)) and t.day = p_day and t.estado <> 'no_vino'

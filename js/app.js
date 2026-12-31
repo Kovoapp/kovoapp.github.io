@@ -44,6 +44,7 @@ function errMsg(e) {
   if (/fiado_sin_cliente/.test(m)) return "Para fiar, escribí el nombre del cliente.";
   if (/foreign key|23503/i.test(m)) return "No se puede quitar: tiene fiado anotado. Primero tiene que quedar en cero.";
   if (/notas/.test(m) && /column|schema cache|PGRST20[45]|does not exist|relation/i.test(m)) return "Falta actualizar la base de datos para usar el anotador (supabase/notas.sql).";
+  if (/barberos|espera|fidelidad|serie|avisado|confirmado/.test(m) && /column|schema cache|PGRST20[45]|does not exist|relation/i.test(m)) return "Falta actualizar la base de datos para las funciones de peluquería (supabase/peluqueria.sql).";
   if (/turnos/.test(m) && /column|schema cache|PGRST20[45]|does not exist|relation/i.test(m)) return "Falta actualizar la base de datos para usar los turnos (supabase/turnos.sql).";
   if (/pais/.test(m) && /column|schema cache|PGRST204|does not exist/i.test(m)) return "Falta actualizar la base de datos para elegir el país (correr de nuevo supabase/reservas.sql).";
   if (/fiado/.test(m) && /column|schema cache|PGRST204|does not exist/i.test(m)) return "Falta actualizar la base de datos para usar el fiado (supabase/fiado.sql).";
@@ -124,7 +125,7 @@ function downloadCsv(name, rows) {
 // ---------------------------------------------------------------
 let sb = null, user = null;
 let biz = null, role = null, members = [];
-let shops = [], pays = [], clientes = [], provs = [], catalog = [], costs = {}, fiados = [], notas = [];
+let shops = [], pays = [], clientes = [], provs = [], catalog = [], costs = {}, fiados = [], notas = [], barberos = [];
 const isMgr = () => role === "owner" || role === "admin";
 const activeShops = () => shops.filter(s => s.active);
 const retailShops = () => activeShops().filter(s => s.kind === "retail");
@@ -403,7 +404,7 @@ async function cancelarSuscripcion() {
 
 async function loadRefs(b) {
   const q = t => sb.from(t).select("*").eq("business_id", b);
-  const [bz, sh, pm, cl, pv, pr, mb, pc, adm, fd, nt] = await Promise.all([
+  const [bz, sh, pm, cl, pv, pr, mb, pc, adm, fd, nt, bb] = await Promise.all([
     sb.from("businesses").select("*").eq("id", b).single(),
     q("shops").order("position"), q("payment_methods").order("position"),
     q("clients").order("name"), isMgr() ? q("providers").order("name") : Promise.resolve({ data: [] }),
@@ -411,22 +412,24 @@ async function loadRefs(b) {
     isMgr() ? q("product_costs") : Promise.resolve({ data: [] }),
     sb.rpc("is_platform_admin"),
     q("fiados").order("created_at", { ascending: false }),
-    q("notas").order("created_at")
+    q("notas").order("created_at"),
+    q("barberos").order("position")
   ]);
   if (bz.error && sinRed(bz.error) && cajaGuardada(b)) return;
   esAdminApp = !!(adm && adm.data); $("adm").hidden = !esAdminApp;
   biz = bz.data; euros = !!biz && biz.pais === "ES"; shops = sh.data || []; pays = pm.data || []; clientes = cl.data || []; provs = pv.data || []; catalog = pr.data || []; members = mb.data || [];
   fiados = (fd && !fd.error && fd.data) || [];
   notas = (nt && !nt.error && nt.data) || [];
+  barberos = (bb && !bb.error && bb.data) || [];
   costs = {}; (pc.data || []).forEach(c => costs[c.product_id] = num(c.cost));
   if (biz) guardarCaja();
 }
 // Lo último que se cargó queda en el celular, para poder abrir la caja y vender sin internet.
-function guardarCaja() { store.set("cajaGuardada", JSON.stringify({ uid: user.id, role: realRole, biz, shops, pays, clientes, provs, catalog, members, costs, fiados, notas })) }
+function guardarCaja() { store.set("cajaGuardada", JSON.stringify({ uid: user.id, role: realRole, biz, shops, pays, clientes, provs, catalog, members, costs, fiados, notas, barberos })) }
 function cajaGuardada(b) {
   let c = null; try { c = JSON.parse(store.get("cajaGuardada", "null")) } catch (e) { }
   if (!c || c.uid !== user.id || !c.biz || (b && c.biz.id !== b)) return null;
-  ({ biz, shops, pays, clientes, provs, catalog, members, costs } = c); fiados = c.fiados || []; notas = c.notas || [];
+  ({ biz, shops, pays, clientes, provs, catalog, members, costs } = c); fiados = c.fiados || []; notas = c.notas || []; barberos = c.barberos || [];
   return c;
 }
 
@@ -687,66 +690,141 @@ function wireNotas() {
 // Turnos: la agenda del día (peluquerías, barberías, estética...)
 // ---------------------------------------------------------------
 let turnos = [], tEdit = null, tEstado = "pendiente", turnoCobro = null, tPide = 0, tTimer = null, conocidos = null;
+// Peluquería: lista de espera del día, el último lugar que se liberó, visitas de cada cliente y el filtro por barbero.
+let espera = [], libre = null, visitas = null, tDesdeEspera = null, tFiltro = store.get("tFiltro", "");
 const ESTADOS = { pendiente: "Pendiente", atendido: "Atendido", no_vino: "No vino" };
 const aMin = h => { const [a, b] = String(h).split(":").map(Number); return a * 60 + b };
 const finTurno = t => { const f = aMin(t.hora) + num(t.minutos); return String(Math.floor(f / 60) % 24).padStart(2, "0") + ":" + String(f % 60).padStart(2, "0") };
 const diaLargo = iso => { const t = new Date(iso + "T12:00:00").toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" }); return t.charAt(0).toUpperCase() + t.slice(1) };
 function sumarDia(iso, n) { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") }
 const diaTurnos = () => isoF("tfecha") || hoy();
+const cuandoTxt = day => day === hoy() ? "hoy" : day === sumarDia(hoy(), 1) ? "mañana" : "el " + diaLargo(day).toLowerCase();
+const barbActivos = () => barberos.filter(b => b.activo !== false);
+const barbDe = nombre => nombre && barberos.find(b => b.nombre === nombre);
+// Fidelización: el mismo cliente por su WhatsApp (los últimos 8 números) o, si no tiene, por el nombre.
+const fide = () => (biz && biz.fidelidad && num(biz.fidelidad.visitas) >= 2) ? biz.fidelidad : null;
+const claveCli = t => { const d = String(t.telefono || "").replace(/\D/g, ""); return d.length >= 8 ? "t" + d.slice(-8) : "n" + String(t.cliente || "").trim().toLowerCase() };
 
 async function cargarTurnos() {
   const dia = diaTurnos(), n = ++tPide;
-  const { data, error } = await sb.from("turnos").select("*").eq("business_id", biz.id).eq("day", dia).order("hora");
+  const [r, e] = await Promise.all([
+    sb.from("turnos").select("*").eq("business_id", biz.id).eq("day", dia).order("hora"),
+    sb.from("espera").select("*").eq("business_id", biz.id).eq("day", dia).order("created_at"),
+    fide() && !visitas ? cargarVisitas() : null
+  ]);
   if (n !== tPide) return; // mientras tanto se pidió otro día
-  if (error) { turnos = []; pintaTurnos(sinRed(error) ? "Sin internet: la agenda se ve cuando vuelva la conexión." : errMsg(error)); return }
-  turnos = data || []; pintaTurnos();
+  espera = (e && !e.error && e.data) || [];
+  if (libre && libre.day !== dia) libre = null;
+  if (r.error) { turnos = []; pintaTurnos(sinRed(r.error) ? "Sin internet: la agenda se ve cuando vuelva la conexión." : errMsg(r.error)); return }
+  turnos = r.data || []; pintaTurnos(); pintaEspera();
 }
+// Cuántas veces vino cada cliente (turnos atendidos), para saber cuándo le toca el regalo.
+async function cargarVisitas() {
+  const { data, error } = await sb.from("turnos").select("id,cliente,telefono,day,hora").eq("business_id", biz.id).eq("estado", "atendido").limit(20000);
+  if (error) return;
+  const m = {}; (data || []).sort((a, b) => (a.day + a.hora).localeCompare(b.day + b.hora)).forEach(t => { const k = claveCli(t); (m[k] = m[k] || []).push(t.id) });
+  visitas = m;
+}
+// Qué número de visita es este turno: si ya se atendió, su lugar en la lista; si no, la que sigue.
+function numVisita(t) {
+  if (!visitas) return 0;
+  const l = visitas[claveCli(t)] || [], i = l.indexOf(t.id);
+  return i >= 0 ? i + 1 : l.length + 1;
+}
+const tocaPremio = t => { const f = fide(); if (!f) return false; const v = numVisita(t); return v > 0 && v % num(f.visitas) === 0 };
 // Cuando otro celular cambia la agenda.
-function pedirTurnos() { clearTimeout(tTimer); tTimer = setTimeout(cargarTurnos, 300) }
+function pedirTurnos() { clearTimeout(tTimer); visitas = null; tTimer = setTimeout(cargarTurnos, 300) }
 
+function pill(txt, cls) { const p = document.createElement("span"); p.className = "pill" + (cls ? " " + cls : ""); p.textContent = txt; return p }
+function pintaFiltro() {
+  const box = $("tBarb"), l = barbActivos();
+  box.hidden = l.length < 2; box.innerHTML = "";
+  if (tFiltro && !l.some(b => b.nombre === tFiltro)) tFiltro = "";
+  if (box.hidden) return;
+  ["", ...l.map(b => b.nombre)].forEach(v => {
+    const n = turnos.filter(t => t.estado !== "no_vino" && (!v || t.atiende === v)).length;
+    const b = document.createElement("button"); b.type = "button"; b.className = "chip" + (tFiltro === v ? " on" : ""); b.textContent = (v || "Todos") + (n ? " · " + n : "");
+    b.setAttribute("aria-pressed", String(tFiltro === v));
+    b.onclick = () => { tFiltro = v; store.set("tFiltro", v); pintaTurnos() }; box.appendChild(b);
+  });
+}
 function pintaTurnos(err) {
   const box = $("tLista"), dia = diaTurnos(); box.innerHTML = "";
-  const vivos = turnos.filter(t => t.estado !== "no_vino"), at = turnos.filter(t => t.estado === "atendido");
+  pintaFiltro();
+  const lista = turnos.filter(t => !tFiltro || t.atiende === tFiltro);
+  const vivos = lista.filter(t => t.estado !== "no_vino"), at = lista.filter(t => t.estado === "atendido");
   const prev = vivos.reduce((a, t) => a + num(t.precio), 0);
-  $("tRes").textContent = err || diaLargo(dia) + (dia === hoy() ? " (hoy)" : "") + (turnos.length ? " · " + plural(vivos.length, "turno") + (at.length ? " · " + at.length + (at.length === 1 ? " atendido" : " atendidos") : "") + (prev ? " · previsto " + fmt(prev) : "") : "");
+  $("tRes").textContent = err || diaLargo(dia) + (dia === hoy() ? " (hoy)" : "") + (tFiltro ? " · " + tFiltro : "") + (lista.length ? " · " + plural(vivos.length, "turno") + (at.length ? " · " + at.length + (at.length === 1 ? " atendido" : " atendidos") : "") + (prev ? " · previsto " + fmt(prev) : "") : "");
   $("tRes").classList.toggle("err", !!err);
-  if (!turnos.length && !err) { box.innerHTML = '<div class="mu">No hay turnos para este día.</div>'; return }
-  turnos.forEach(t => {
+  if (!lista.length && !err) { box.innerHTML = '<div class="mu"></div>'; box.firstChild.textContent = tFiltro ? tFiltro + " no tiene turnos este día." : "No hay turnos para este día."; return }
+  const f = fide();
+  lista.forEach(t => {
     const d = document.createElement("div"); d.className = "turno " + t.estado;
     const h = document.createElement("div"); h.className = "t-h"; h.textContent = t.hora;
     const sm = document.createElement("small"); sm.textContent = "a " + finTurno(t); h.appendChild(sm);
     const info = document.createElement("div"); info.className = "t-i";
     const c = document.createElement("div"); c.className = "t-c"; c.textContent = t.cliente + " ";
-    if (t.origen === "online") { const p = document.createElement("span"); p.className = "pill online"; p.textContent = "Online"; c.appendChild(p); c.appendChild(document.createTextNode(" ")) }
-    if (t.estado !== "pendiente") { const p = document.createElement("span"); p.className = "pill" + (t.estado === "no_vino" ? " no" : ""); p.textContent = t.estado === "atendido" ? "Atendido" : "No vino"; c.appendChild(p) }
+    const pills = [];
+    if (t.origen === "online") pills.push(pill("Online", "online"));
+    if (t.serie) pills.push(pill("↻ Se repite", "serie"));
+    if (t.estado !== "pendiente") pills.push(pill(t.estado === "atendido" ? "Atendido" : "No vino", t.estado === "no_vino" ? "no" : ""));
+    else if (t.confirmado) pills.push(pill("✓ Confirmó", "ok"));
+    else if (t.avisado) pills.push(pill("Recordado", "off"));
+    if (f && t.estado !== "no_vino") { const v = numVisita(t); if (v > 1) pills.push(tocaPremio(t) ? pill("🎁 Visita " + v + ": " + (f.premio || "regalo"), "gift") : pill("Visita " + v, "off")) }
+    pills.forEach(p => { c.appendChild(p); c.appendChild(document.createTextNode(" ")) });
     info.appendChild(c);
     const det = [t.servicio, t.atiende && "con " + t.atiende, t.precio !== null && t.precio !== undefined && fmt(t.precio)].filter(Boolean).join(" · ");
     if (det) { const e = document.createElement("div"); e.className = "t-d"; e.textContent = det; info.appendChild(e) }
-    if (t.nota) { const e = document.createElement("div"); e.className = "t-d"; e.textContent = "📝 " + t.nota; info.appendChild(e) }
+    if (t.nota) { const e = document.createElement("div"); e.className = "t-d"; e.textContent = "💬 " + t.nota; info.appendChild(e) }
+    // Un turno online le cae al barbero sin que nadie le avise: un toque y le llega por WhatsApp.
+    const wb = t.estado === "pendiente" && t.origen === "online" && waBarbero(t);
+    if (wb) { const a = document.createElement("a"); a.className = "linkbtn t-avisar"; a.href = wb; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Avisarle a " + t.atiende + " por WhatsApp"; info.appendChild(a) }
     const x = document.createElement("div"); x.className = "t-x";
     const ed = document.createElement("button"); ed.type = "button"; ed.className = "x"; ed.textContent = "✎"; ed.title = "Editar turno"; ed.setAttribute("aria-label", "Editar turno de " + t.cliente); ed.onclick = () => abrirTurno(t);
-    x.append(ed, delBtn(async () => {
-      if (!await ask("¿Borrar el turno de " + t.cliente + " (" + t.hora + ")?")) return;
-      const { error } = await sb.from("turnos").delete().eq("id", t.id);
-      if (error) return aviso(errMsg(error));
-      toast("Turno borrado"); cargarTurnos();
-    }, "Borrar turno"));
+    x.append(ed, delBtn(() => borrarTurno(t), "Borrar turno"));
     d.append(h, info, x);
     if (t.estado === "pendiente") {
       const ac = document.createElement("div"); ac.className = "t-a";
       const btn = (txt, fn, on) => { const b = document.createElement("button"); b.type = "button"; b.className = "chip" + (on ? " on" : " camb"); b.textContent = txt; b.onclick = fn; ac.appendChild(b) };
       btn("Cobrar", () => cobrarTurno(t), true);
-      const wa = waTurno(t); if (wa) btn("WhatsApp", () => window.open(wa, "_blank", "noopener"));
+      const wa = waTurno(t); if (wa) btn("Recordar", () => { window.open(wa, "_blank", "noopener"); if (!t.avisado) marcarTurno(t, { avisado: true }) });
+      if (t.avisado && !t.confirmado) btn("Confirmó", () => marcarTurno(t, { confirmado: true }));
       btn("No vino", () => estadoTurno(t, "no_vino"));
       d.appendChild(ac);
     }
     box.appendChild(d);
   });
 }
+async function marcarTurno(t, cambios) {
+  Object.assign(t, cambios); pintaTurnos();
+  const { error } = await sb.from("turnos").update(cambios).eq("id", t.id);
+  if (error) { aviso(errMsg(error)); cargarTurnos() }
+}
 async function estadoTurno(t, estado) {
   const { error } = await sb.from("turnos").update({ estado }).eq("id", t.id);
   if (error) return aviso(errMsg(error));
+  if (estado === "no_vino") seLibero(t);
   cargarTurnos();
+}
+async function borrarTurno(t) {
+  if (!await ask("¿Borrar el turno de " + t.cliente + " (" + t.hora + ")?")) return;
+  // Si se repite, ofrece borrar también los que siguen.
+  let q = sb.from("turnos").delete().eq("id", t.id), msg = "Turno borrado";
+  if (t.serie) {
+    const { data } = await sb.from("turnos").select("id,day").eq("business_id", biz.id).eq("serie", t.serie).gt("day", t.day);
+    const n = (data || []).length;
+    if (n && await ask("Este turno se repite. ¿Borrar también " + (n === 1 ? "el próximo" : "los " + n + " próximos") + " de " + t.cliente + "? (Cancelar borra solo este)")) {
+      q = sb.from("turnos").delete().eq("business_id", biz.id).eq("serie", t.serie).gte("day", t.day); msg = "Borrados " + (n + 1) + " turnos de " + t.cliente;
+    }
+  }
+  const { error } = await q;
+  if (error) return aviso(errMsg(error));
+  toast(msg); if (t.estado === "pendiente") seLibero(t); cargarTurnos();
+}
+// Se liberó un lugar (borraron un turno o no vino): si hay gente en la lista de espera, avisa.
+function seLibero(t) {
+  if (t.day < hoy()) return;
+  libre = { day: t.day, hora: t.hora, atiende: t.atiende || "" };
 }
 // El país del negocio. Sin la columna en la base (o un negocio viejo), es Argentina.
 const PAISES = { AR: "Argentina", UY: "Uruguay", ES: "España" };
@@ -771,35 +849,51 @@ function waNumero(tel, pais = paisBiz()) {
 }
 // Ejemplo de teléfono para el país del negocio.
 const TEL_EJ = { AR: "Ej: 3329 412345, con característica, sin 0 ni 15", UY: "Ej: 099 123 456", ES: "Ej: 612 345 678" };
-// Link de WhatsApp con el recordatorio escrito.
+const waLink = (tel, txt) => { const d = waNumero(tel); return d ? "https://wa.me/" + d + "?text=" + encodeURIComponent(txt) : null };
+// Link de WhatsApp con el recordatorio escrito: le pide que confirme o que avise para cambiarlo.
 function waTurno(t) {
-  const d = waNumero(t.telefono);
-  if (!d) return null;
-  const cuando = t.day === hoy() ? "hoy" : t.day === sumarDia(hoy(), 1) ? "mañana" : "el " + diaLargo(t.day).toLowerCase();
-  const txt = `¡Hola ${t.cliente}! Te recuerdo tu turno en ${biz.name} ${cuando} a las ${t.hora}${t.servicio ? " (" + t.servicio + ")" : ""}. Si no podés venir, avisame así le doy el lugar a otra persona. ¡Gracias!`;
-  return "https://wa.me/" + d + "?text=" + encodeURIComponent(txt);
+  const txt = `¡Hola ${t.cliente}! Te recuerdo tu turno en ${biz.name} ${cuandoTxt(t.day)} a las ${t.hora}${t.servicio ? " (" + t.servicio + ")" : ""}${t.atiende ? " con " + t.atiende : ""}. ¿Me confirmás que venís? Si no podés, avisame y lo pasamos a otro día. ¡Gracias!`;
+  return waLink(t.telefono, txt);
+}
+// Aviso al barbero de que le agendaron un turno.
+function waBarbero(t) {
+  const b = barbDe(t.atiende); if (!b || !b.telefono) return null;
+  const txt = `Hola ${b.nombre}, tenés un turno nuevo: ${t.cliente}, ${cuandoTxt(t.day)} a las ${t.hora}${t.servicio ? " (" + t.servicio + ")" : ""}.${t.nota ? " Comentario: " + t.nota + "." : ""}`;
+  return waLink(b.telefono, txt);
 }
 
-async function abrirTurno(t) {
-  tEdit = t || null; tEstado = t ? t.estado : "pendiente";
+// Elegir quién atiende: con barberos cargados, botones; si no, se escribe.
+let tAt = "";
+function pintaAtiende() {
+  const l = barbActivos().map(b => b.nombre), box = $("tatChips"), conChips = l.length > 0 && (!tAt || l.includes(tAt));
+  box.hidden = !conChips; $("tatiende").hidden = conChips;
+  $("tatLbl").innerHTML = conChips ? "¿Con quién? <span class=\"opt\">(opcional)</span>" : "Atiende <span class=\"opt\">(opcional)</span>";
+  $("tatiende").value = tAt;
+  if (conChips) chips(box, ["", ...l], () => tAt, v => { tAt = v; $("tatiende").value = v }, v => v || "Sin asignar");
+}
+async function abrirTurno(t, desde) {
+  tEdit = t || null; tEstado = t ? t.estado : "pendiente"; tDesdeEspera = desde || null;
   $("ttel").placeholder = TEL_EJ[paisBiz()];
-  $("tFormTit").textContent = t ? "Editar turno" : "Nuevo turno";
+  $("tFormTit").textContent = t ? "Editar turno" : desde ? "Darle el turno a " + desde.cliente : "Nuevo turno";
   setF("tdia", t ? t.day : diaTurnos());
-  // Un turno nuevo arranca cuando termina el último del día.
-  const ult = turnos.filter(x => x.estado !== "no_vino").slice(-1)[0];
-  $("thora").value = t ? t.hora : ult ? finTurno(ult) : "09:00";
+  // Un turno nuevo arranca cuando termina el último del día (o en el lugar que se liberó).
+  const ult = turnos.filter(x => x.estado !== "no_vino" && (!tFiltro || x.atiende === tFiltro)).slice(-1)[0];
+  $("thora").value = t ? t.hora : desde && libre ? libre.hora : ult ? finTurno(ult) : "09:00";
   $("tdur").value = String(t ? t.minutos : store.get("tDur", "30"));
   if (!$("tdur").value) $("tdur").value = "30";
-  $("tcli").value = t ? t.cliente : ""; $("ttel").value = t ? t.telefono : ""; $("tserv").value = t ? t.servicio : "";
-  $("tprecio").value = t && t.precio !== null ? num(t.precio) : ""; $("tatiende").value = t ? t.atiende : ""; $("tnota").value = t ? t.nota : "";
+  $("tcli").value = t ? t.cliente : desde ? desde.cliente : ""; $("ttel").value = t ? t.telefono : desde ? desde.telefono : ""; $("tserv").value = t ? t.servicio : "";
+  $("tprecio").value = t && t.precio !== null ? num(t.precio) : "";
+  tAt = t ? t.atiende : desde && libre ? libre.atiende : tFiltro; pintaAtiende();
+  $("tnota").value = t ? t.nota : desde ? desde.nota || "" : "";
+  $("trepWrap").hidden = !!t; $("trep").value = "0"; $("tveces").hidden = true;
   $("testWrap").hidden = !t;
   chips($("testado"), Object.keys(ESTADOS), () => tEstado, v => tEstado = v, v => ESTADOS[v]);
   const opts = (id, l) => { const dl = $(id); dl.innerHTML = ""; [...new Set(l.filter(Boolean))].forEach(v => { const o = document.createElement("option"); o.value = v; dl.appendChild(o) }) };
   opts("tservList", catalog.filter(p => p.unit !== "kg").map(p => p.name));
-  opts("tatList", members.map(m => m.display_name));
+  opts("tatList", [...barbActivos().map(b => b.nombre), ...members.map(m => m.display_name)]);
   $("tMsg").textContent = ""; $("tForm").hidden = false;
   $("tForm").scrollIntoView({ behavior: "smooth", block: "start" });
-  if (!t) $("tcli").focus();
+  if (!t && !desde) $("tcli").focus();
   // Clientes que ya vinieron, con su teléfono, para elegirlos de la lista.
   if (!conocidos) {
     const { data } = await sb.from("turnos").select("cliente,telefono,created_at").eq("business_id", biz.id).order("created_at", { ascending: false }).limit(500);
@@ -815,20 +909,76 @@ async function guardarTurno() {
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)) return say("tMsg", "Elegí la hora.", true);
   if (precio !== null && !(precio >= 0)) return say("tMsg", "El precio tiene que ser un número.", true);
   const row = { day, hora, minutos, cliente, telefono: $("ttel").value.trim(), servicio: $("tserv").value.trim(), precio, atiende: $("tatiende").value.trim(), nota: $("tnota").value.trim() };
-  if (tEdit) row.estado = tEstado;
+  if (tEdit) { row.estado = tEstado; if (tEstado !== tEdit.estado) visitas = null; if (tEstado === "no_vino" && tEdit.estado === "pendiente") seLibero(tEdit) }
   // Avisa si se pisa con otro turno de la misma persona que atiende.
   const ese = day === diaTurnos() ? { data: turnos } : await sb.from("turnos").select("*").eq("business_id", biz.id).eq("day", day);
   const ini = aMin(hora), fin = ini + minutos;
   const choca = (ese.data || []).find(x => (!tEdit || x.id !== tEdit.id) && x.estado !== "no_vino" && (x.atiende || "") === row.atiende && aMin(x.hora) < fin && ini < aMin(x.hora) + num(x.minutos));
   if (choca && !await ask(`Se pisa con el turno de ${choca.cliente} (${choca.hora} a ${finTurno(choca)}${choca.atiende ? ", con " + choca.atiende : ""}). ¿Guardarlo igual?`)) return;
+  // Turnos que se repiten: el mismo día y hora cada tantas semanas.
+  const cada = tEdit ? 0 : parseInt($("trep").value) || 0, veces = cada ? parseInt($("tveces").value) || 6 : 1;
+  let filas = { ...row, business_id: biz.id };
+  if (cada) { const serie = crypto.randomUUID(); filas = Array.from({ length: veces }, (_, i) => ({ ...row, business_id: biz.id, day: sumarDia(day, 7 * cada * i), serie })) }
   $("tGuardar").disabled = true;
-  const { error } = tEdit ? await sb.from("turnos").update(row).eq("id", tEdit.id) : await sb.from("turnos").insert({ ...row, business_id: biz.id });
+  const { error } = tEdit ? await sb.from("turnos").update(row).eq("id", tEdit.id) : await sb.from("turnos").insert(filas);
   $("tGuardar").disabled = false;
   if (error) return say("tMsg", errMsg(error), true);
   store.set("tDur", String(minutos));
   if (conocidos && (!conocidos[cliente] || row.telefono)) conocidos[cliente] = row.telefono;
-  $("tForm").hidden = true; toast(tEdit ? "Turno guardado" : "Turno anotado: " + cliente + ", " + toAR(day).slice(0, 5) + " a las " + hora);
-  tEdit = null; setF("tfecha", day); cargarTurnos(); window.scrollTo({ top: 0, behavior: "smooth" });
+  // Si vino de la lista de espera, ya no está esperando.
+  if (tDesdeEspera) { await sb.from("espera").delete().eq("id", tDesdeEspera.id); if (libre && libre.day === day && libre.hora === hora) libre = null }
+  const nuevo = !tEdit, cambioBarbero = nuevo || tEdit.atiende !== row.atiende || tEdit.day !== day || tEdit.hora !== hora;
+  $("tForm").hidden = true;
+  toast(tEdit ? "Turno guardado" : cada ? `Turno anotado: ${cliente}, cada ${cada === 1 ? "semana" : cada + " semanas"} (${veces} turnos, hasta el ${toAR(sumarDia(day, 7 * cada * (veces - 1))).slice(0, 5)})` : "Turno anotado: " + cliente + ", " + toAR(day).slice(0, 5) + " a las " + hora);
+  tEdit = null; tDesdeEspera = null; setF("tfecha", day); cargarTurnos(); window.scrollTo({ top: 0, behavior: "smooth" });
+  // Le avisa al barbero que tiene un turno nuevo.
+  const wb = cambioBarbero && waBarbero(row);
+  if (wb && await ask("¿Le avisás a " + row.atiende + " por WhatsApp que tiene este turno?")) window.open(wb, "_blank", "noopener");
+}
+
+// Lista de espera del día
+function pintaEspera() {
+  const dia = diaTurnos(), pasado = dia < hoy();
+  $("eCard").hidden = !biz.turnos || (pasado && !espera.length);
+  $("eCant").hidden = !espera.length; $("eCant").textContent = espera.length;
+  const lib = libre && libre.day === dia && espera.length;
+  $("eLibre").hidden = !lib;
+  if (lib) $("eLibre").textContent = "Se liberó el lugar de las " + libre.hora + (libre.atiende ? " con " + libre.atiende : "") + ". Avisale a alguien de la lista.";
+  const box = $("eLista"); box.innerHTML = "";
+  if (!espera.length) { box.innerHTML = '<div class="mu">Nadie anotado para este día.</div>' }
+  espera.forEach(e => {
+    const d = document.createElement("div"); d.className = "espera";
+    const c = document.createElement("div"); c.className = "t-c"; c.textContent = e.cliente + " ";
+    if (e.origen === "online") { c.appendChild(pill("Online", "online")); c.appendChild(document.createTextNode(" ")) }
+    if (e.avisado) c.appendChild(pill("Avisado", "off"));
+    d.appendChild(c);
+    const det = [e.telefono, e.nota].filter(Boolean).join(" · ");
+    if (det) { const x = document.createElement("div"); x.className = "t-d"; x.textContent = det; d.appendChild(x) }
+    const x = document.createElement("div"); x.className = "t-x";
+    x.appendChild(delBtn(async () => {
+      const { error } = await sb.from("espera").delete().eq("id", e.id);
+      if (error) return aviso(errMsg(error));
+      cargarTurnos();
+    }, "Sacar de la lista")); d.appendChild(x);
+    const ac = document.createElement("div"); ac.className = "t-a";
+    const txt = libre && libre.day === dia
+      ? `¡Hola ${e.cliente}! Se liberó un turno en ${biz.name} ${cuandoTxt(dia)} a las ${libre.hora}${libre.atiende ? " con " + libre.atiende : ""}. ¿Lo querés? Respondeme y te lo guardo.`
+      : `¡Hola ${e.cliente}! Se liberó un lugar en ${biz.name} ${cuandoTxt(dia)}. ¿Querés venir? Respondeme y te paso el horario.`;
+    const wa = waLink(e.telefono, txt);
+    if (wa && !pasado) { const b = document.createElement("button"); b.type = "button"; b.className = "chip camb"; b.textContent = "Avisar por WhatsApp"; b.onclick = () => { window.open(wa, "_blank", "noopener"); if (!e.avisado) { e.avisado = true; pintaEspera(); sb.from("espera").update({ avisado: true }).eq("id", e.id).then(() => { }) } }; ac.appendChild(b) }
+    if (!pasado) { const b = document.createElement("button"); b.type = "button"; b.className = "chip on"; b.textContent = "Darle el turno"; b.onclick = () => abrirTurno(null, e); ac.appendChild(b) }
+    if (ac.children.length) d.appendChild(ac);
+    box.appendChild(d);
+  });
+}
+async function anotarEspera() {
+  const cliente = $("eCli").value.trim(), telefono = $("eTel").value.trim();
+  if (!cliente) { $("eCli").focus(); return say("eMsg", "Escribí el nombre.", true) }
+  $("eAdd").disabled = true;
+  const { error } = await sb.from("espera").insert({ business_id: biz.id, day: diaTurnos(), cliente, telefono });
+  $("eAdd").disabled = false;
+  if (error) return say("eMsg", errMsg(error), true);
+  $("eCli").value = ""; $("eTel").value = ""; say("eMsg", "✓ Anotado en la lista de espera"); cargarTurnos();
 }
 
 // Cobrar un turno: lleva el servicio a Vender y, al anotar la venta, el turno queda atendido.
@@ -843,16 +993,16 @@ function cobrarTurno(t) {
 }
 function pintaTurnoCobro() {
   $("tCobro").hidden = !turnoCobro;
-  if (turnoCobro) $("tCobroTxt").textContent = "Cobrando el turno de " + turnoCobro.cliente + " · " + turnoCobro.hora + (turnoCobro.servicio ? " · " + turnoCobro.servicio : "");
+  if (turnoCobro) $("tCobroTxt").textContent = "Cobrando el turno de " + turnoCobro.cliente + " · " + turnoCobro.hora + (turnoCobro.servicio ? " · " + turnoCobro.servicio : "") + (tocaPremio(turnoCobro) ? " · 🎁 Le toca: " + (fide().premio || "el regalo") : "");
 }
 async function turnoCobrado(t, saleId) {
   turnoCobro = null; pintaTurnoCobro();
   const { error } = await sb.from("turnos").update({ estado: "atendido", sale_id: saleId }).eq("id", t.id);
   if (error) { aviso("La venta se anotó, pero el turno de " + t.cliente + " no se pudo marcar como atendido. Hacelo desde Turnos con Editar."); return null }
-  toast("Turno de " + t.cliente + " atendido"); return t.id;
+  visitas = null; toast("Turno de " + t.cliente + " atendido"); return t.id;
 }
 function turnoSinCobrar(id) {
-  if (id) sb.from("turnos").update({ estado: "pendiente", sale_id: null }).eq("id", id).then(() => { if (tab === "turnos") cargarTurnos() });
+  if (id) sb.from("turnos").update({ estado: "pendiente", sale_id: null }).eq("id", id).then(() => { visitas = null; if (tab === "turnos") cargarTurnos() });
 }
 function wireTurnos() {
   dateField("tfecha", "date", cargarTurnos);
@@ -860,12 +1010,87 @@ function wireTurnos() {
   $("tPrev").onclick = () => { setF("tfecha", sumarDia(diaTurnos(), -1)); cargarTurnos() };
   $("tNext").onclick = () => { setF("tfecha", sumarDia(diaTurnos(), 1)); cargarTurnos() };
   $("tNuevo").onclick = () => abrirTurno(null);
-  $("tCancelar").onclick = () => { $("tForm").hidden = true; tEdit = null };
+  $("tCancelar").onclick = () => { $("tForm").hidden = true; tEdit = null; tDesdeEspera = null };
   $("tGuardar").onclick = guardarTurno;
+  $("trep").onchange = () => { $("tveces").hidden = $("trep").value === "0" };
+  $("eAdd").onclick = anotarEspera;
   $("tCobroNo").onclick = () => { turnoCobro = null; cart = []; renderCart(); sync(); pintaTurnoCobro() };
   // Al elegir un servicio que está en Productos, trae su precio; al elegir un cliente conocido, su teléfono.
   $("tserv").onchange = () => { const p = catalog.find(x => x.name.toLowerCase() === $("tserv").value.trim().toLowerCase()); if (p && $("tprecio").value === "") $("tprecio").value = num(p.price) };
   $("tcli").onchange = () => { const tel = conocidos && conocidos[$("tcli").value.trim()]; if (tel && !$("ttel").value) $("ttel").value = tel };
+}
+
+// ---------------------------------------------------------------
+// Peluquería en Ajustes: barberos, servicios típicos y clientes fieles
+// ---------------------------------------------------------------
+const TIPICOS = ["Corte de pelo", "Corte y barba", "Barba", "Tintura", "Platinado", "Cejas", "Lavado y peinado"];
+function pintaPelu() {
+  $("pelWrap").hidden = !biz.turnos;
+  if (!biz.turnos) return;
+  const box = $("bLista"); box.innerHTML = "";
+  if (!barberos.length) box.innerHTML = '<div class="mu">Todavía no cargaste a nadie.</div>';
+  barberos.forEach(b => {
+    const r = document.createElement("div"); r.className = "item";
+    const name = document.createElement("span"); name.className = "name"; name.textContent = b.nombre + " ";
+    name.appendChild(pill(b.telefono ? "WhatsApp " + b.telefono : "Sin WhatsApp", b.telefono ? "" : "off"));
+    const tel = document.createElement("button"); tel.type = "button"; tel.className = "chip camb"; tel.textContent = "WhatsApp";
+    tel.onclick = async () => { const v = await ask("WhatsApp de " + b.nombre + " (para avisarle de sus turnos)", "text", b.telefono); if (v !== null) updBarbero(b, { telefono: v.trim() }) };
+    r.append(name, tel, delBtn(async () => {
+      if (!await ask("¿Sacar a " + b.nombre + "? Sus turnos quedan en la agenda.")) return;
+      const { error } = await sb.from("barberos").delete().eq("id", b.id);
+      if (error) return aviso(errMsg(error));
+      toast(b.nombre + " ya no figura"); reloadRefs();
+    }, "Sacar a " + b.nombre));
+    box.appendChild(r);
+  });
+  // Los servicios típicos que todavía no están en Productos.
+  const tiene = new Set(catalog.map(p => p.name.trim().toLowerCase())), faltan = TIPICOS.filter(n => !tiene.has(n.toLowerCase()));
+  const st = $("sTip"); st.innerHTML = "";
+  $("sTipAdd").hidden = !faltan.length;
+  if (!faltan.length) st.innerHTML = '<div class="mu">Ya tenés todos los servicios típicos cargados.</div>';
+  faltan.forEach(n => {
+    const r = document.createElement("div"); r.className = "s-row";
+    const l = document.createElement("span"); l.textContent = n;
+    const i = document.createElement("input"); i.type = "number"; i.inputMode = "decimal"; i.min = "0"; i.placeholder = "Precio"; i.dataset.nombre = n; i.setAttribute("aria-label", "Precio de " + n);
+    r.append(l, i); st.appendChild(r);
+  });
+  const f = biz.fidelidad || {};
+  $("fOn").checked = !!fide(); $("fVis").value = f.visitas || 10; $("fPremio").value = f.premio || "";
+}
+async function updBarbero(b, cambios) {
+  const { error } = await sb.from("barberos").update(cambios).eq("id", b.id);
+  if (error) return aviso(errMsg(error));
+  toast("Guardado"); reloadRefs();
+}
+function wirePelu() {
+  $("bAdd").onclick = async () => {
+    const nombre = $("bNom").value.trim(), telefono = $("bTel").value.trim();
+    if (!nombre) { $("bNom").focus(); return say("bMsg", "Escribí el nombre.", true) }
+    if (barberos.some(b => b.nombre.toLowerCase() === nombre.toLowerCase())) return say("bMsg", "Ya hay alguien con ese nombre.", true);
+    $("bAdd").disabled = true;
+    const { error } = await sb.from("barberos").insert({ business_id: biz.id, nombre, telefono, position: barberos.length + 1 });
+    $("bAdd").disabled = false;
+    if (error) return say("bMsg", /duplicate|unique/i.test(error.message || "") ? "Ya hay alguien con ese nombre." : errMsg(error), true);
+    $("bNom").value = ""; $("bTel").value = ""; say("bMsg", "✓ " + nombre + " agregado"); reloadRefs();
+  };
+  $("sTipAdd").onclick = async () => {
+    const filas = [...$("sTip").querySelectorAll("input")].map(i => ({ name: i.dataset.nombre, price: parseFloat(i.value) })).filter(x => x.price > 0);
+    if (!filas.length) return say("sTipMsg", "Poné el precio de al menos un servicio.", true);
+    $("sTipAdd").disabled = true;
+    const { error } = await sb.from("products").insert(filas.map(x => ({ business_id: biz.id, name: x.name, price: x.price, unit: "u", code: "", stock: null })));
+    $("sTipAdd").disabled = false;
+    if (error) return say("sTipMsg", errMsg(error), true);
+    say("sTipMsg", "✓ " + plural(filas.length, "servicio") + " agregado" + (filas.length === 1 ? "" : "s")); reloadRefs();
+  };
+  $("fGuardar").onclick = async () => {
+    const visitasN = parseInt($("fVis").value), premio = $("fPremio").value.trim();
+    if ($("fOn").checked && !(visitasN >= 2 && visitasN <= 50)) return say("fMsg", "Las visitas van de 2 a 50.", true);
+    $("fGuardar").disabled = true;
+    const { error } = await sb.from("businesses").update({ fidelidad: $("fOn").checked ? { visitas: visitasN, premio: premio || "Un corte gratis" } : null }).eq("id", biz.id);
+    $("fGuardar").disabled = false;
+    if (error) return say("fMsg", errMsg(error), true);
+    visitas = null; say("fMsg", $("fOn").checked ? "✓ Guardado: en la agenda vas a ver la visita de cada cliente" : "✓ Guardado"); reloadRefs();
+  };
 }
 
 // ---------------------------------------------------------------
@@ -882,6 +1107,7 @@ function pintaReservas() {
   $("rSlug").value = biz.reservas_slug || slugDe(biz.name);
   rDias = [...h.dias]; pintaDias();
   $("rDesde").value = h.desde; $("rHasta").value = h.hasta; $("rMin").value = String(h.minutos); $("rLug").value = h.lugares;
+  const conBarb = barbActivos().length > 0; $("rLugNota").hidden = !conBarb; $("rLug").closest("div").hidden = conBarb;
   const ok = !!(biz.reservas && biz.reservas_slug);
   $("rLink").hidden = !ok;
   if (ok) {
@@ -1389,7 +1615,7 @@ function pintarBal() {
 // ---------------------------------------------------------------
 let punit = "Unidad";
 function renderSettings() {
-  $("cbiz").value = biz.name; $("cpais").value = paisBiz(); $("pie").value = biz.ticket_footer || ""; $("cfiado").checked = !!biz.fiado; $("cturnos").checked = !!biz.turnos; $("cnotas").checked = !!biz.notas; pintaReservas();
+  $("cbiz").value = biz.name; $("cpais").value = paisBiz(); $("pie").value = biz.ticket_footer || ""; $("cfiado").checked = !!biz.fiado; $("cturnos").checked = !!biz.turnos; $("cnotas").checked = !!biz.notas; pintaReservas(); pintaPelu();
   chips($("anchos"), ["58 mm", "80 mm"], () => anchoTxt, v => { anchoTxt = v; store.set("ancho", v); aplicarAncho() });
   if (!isMgr()) return;
   // Locales
@@ -1640,7 +1866,7 @@ async function leerImport(file) {
   const box = $("pimpRes"); box.textContent = "Leyendo " + file.name + "…"; importar = null;
   let res;
   try {
-    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=35");
+    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=36");
     res = armarProductos(await leerPlanilla(file));
   } catch (e) {
     box.innerHTML = ""; const d = document.createElement("div"); d.className = "imp-err";
@@ -1934,7 +2160,7 @@ function wireOnce() {
     if (error) { $("cturnos").checked = !on; return aviso(errMsg(error)) }
     toast(on ? "Turnos activado: ya aparece la pestaña Turnos" : "Turnos desactivado"); reloadRefs();
   };
-  wireTurnos(); wireNotas(); wireReservas();
+  wireTurnos(); wireNotas(); wireReservas(); wirePelu();
   $("cnotas").onchange = async () => {
     const on = $("cnotas").checked;
     const { error } = await sb.from("businesses").update({ notas: on }).eq("id", biz.id);
@@ -2012,6 +2238,7 @@ function wireOnce() {
     channel = sb.channel("caja-" + biz.id);
     if (biz.notas) channel.on("postgres_changes", { event: "*", schema: "public", table: "notas", filter: "business_id=eq." + biz.id }, () => cargarNotas());
     if (biz.turnos) channel.on("postgres_changes", { event: "*", schema: "public", table: "turnos", filter: "business_id=eq." + biz.id }, () => { if (tab === "turnos") pedirTurnos() });
+    if (biz.turnos) channel.on("postgres_changes", { event: "*", schema: "public", table: "espera", filter: "business_id=eq." + biz.id }, () => { if (tab === "turnos") pedirTurnos() });
     if (biz.fiado) channel.on("postgres_changes", { event: "*", schema: "public", table: "fiados", filter: "business_id=eq." + biz.id }, () => { bump(); cargarFiado() });
     ["sales", "expenses", "openings"].forEach(tb => channel.on("postgres_changes", { event: "*", schema: "public", table: tb, filter: "business_id=eq." + biz.id }, bump));
     channel.subscribe();
