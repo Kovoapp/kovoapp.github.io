@@ -718,20 +718,28 @@ async function cargarTurnos() {
   if (r.error) { turnos = []; pintaTurnos(sinRed(r.error) ? "Sin internet: la agenda se ve cuando vuelva la conexión." : errMsg(r.error)); return }
   turnos = r.data || []; pintaTurnos(); pintaEspera();
 }
-// Cuántas veces vino cada cliente (turnos atendidos), para saber cuándo le toca el regalo.
+// Cada turno que saca un cliente es una reserva; recién cuando se cobra (tiene venta) cuenta como visita.
+// Con eso se sabe cuándo le toca el regalo.
+let reservas = {};
 async function cargarVisitas() {
-  const { data, error } = await sb.from("turnos").select("id,cliente,telefono,day,hora").eq("business_id", biz.id).eq("estado", "atendido").limit(20000);
+  const { data, error } = await sb.from("turnos").select("id,cliente,telefono,day,hora,estado,sale_id").eq("business_id", biz.id).limit(20000);
   if (error) return;
-  const m = {}; (data || []).sort((a, b) => (a.day + a.hora).localeCompare(b.day + b.hora)).forEach(t => { const k = claveCli(t); (m[k] = m[k] || []).push(t.id) });
-  visitas = m;
+  const m = {}, r = {};
+  (data || []).sort((a, b) => (a.day + a.hora).localeCompare(b.day + b.hora)).forEach(t => {
+    const k = claveCli(t); r[k] = (r[k] || 0) + 1;
+    if (t.estado === "atendido" && t.sale_id) (m[k] = m[k] || []).push(t.id);
+  });
+  visitas = m; reservas = r;
 }
-// Qué número de visita es este turno: si ya se atendió, su lugar en la lista; si no, la que sigue.
+const pagado = t => t.estado === "atendido" && !!t.sale_id;
+// Qué número de visita es este turno: si ya se cobró, su lugar en la lista; si no, la que sería al cobrarlo.
 function numVisita(t) {
   if (!visitas) return 0;
   const l = visitas[claveCli(t)] || [], i = l.indexOf(t.id);
-  return i >= 0 ? i + 1 : l.length + 1;
+  return i >= 0 ? i + 1 : pagado(t) ? l.length : l.length + 1;
 }
-const tocaPremio = t => { const f = fide(); if (!f) return false; const v = numVisita(t); return v > 0 && v % num(f.visitas) === 0 };
+const pagas = t => visitas ? (visitas[claveCli(t)] || []).length : 0;
+const tocaPremio = t => { const f = fide(); if (!f || t.estado === "no_vino" || (t.estado === "atendido" && !t.sale_id)) return false; const v = numVisita(t); return v > 0 && v % num(f.visitas) === 0 };
 // Cuando otro celular cambia la agenda.
 function pedirTurnos() { clearTimeout(tTimer); visitas = null; tTimer = setTimeout(cargarTurnos, 300) }
 
@@ -770,7 +778,12 @@ function pintaTurnos(err) {
     if (t.estado !== "pendiente") pills.push(pill(t.estado === "atendido" ? "Atendido" : "No vino", t.estado === "no_vino" ? "no" : ""));
     else if (t.confirmado) pills.push(pill("✓ Confirmó", "ok"));
     else if (t.avisado) pills.push(pill("Recordado", "off"));
-    if (f && t.estado !== "no_vino") { const v = numVisita(t); if (v > 1) pills.push(tocaPremio(t) ? pill("🎁 Visita " + v + ": " + (f.premio || "regalo"), "gift") : pill("Visita " + v, "off")) }
+    if (f && visitas) {
+      const k = claveCli(t), res = reservas[k] || 0;
+      if (tocaPremio(t)) pills.push(pill("🎁 " + (pagado(t) ? "Visita " : "Al cobrar, visita ") + numVisita(t) + ": " + (f.premio || "regalo"), "gift"));
+      else if (pagado(t)) pills.push(pill("Visita " + numVisita(t), "off"));
+      else if (res > 1) pills.push(pill(plural(pagas(t), "visita") + " · " + plural(res, "reserva"), "off"));
+    }
     pills.forEach(p => { c.appendChild(p); c.appendChild(document.createTextNode(" ")) });
     info.appendChild(c);
     const det = [t.servicio, t.atiende && "con " + t.atiende, t.precio !== null && t.precio !== undefined && fmt(t.precio)].filter(Boolean).join(" · ");
@@ -925,6 +938,7 @@ async function guardarTurno() {
   if (error) return say("tMsg", errMsg(error), true);
   store.set("tDur", String(minutos));
   if (conocidos && (!conocidos[cliente] || row.telefono)) conocidos[cliente] = row.telefono;
+  visitas = null;
   // Si vino de la lista de espera, ya no está esperando.
   if (tDesdeEspera) { await sb.from("espera").delete().eq("id", tDesdeEspera.id); if (libre && libre.day === day && libre.hora === hora) libre = null }
   const nuevo = !tEdit, cambioBarbero = nuevo || tEdit.atiende !== row.atiende || tEdit.day !== day || tEdit.hora !== hora;
@@ -1873,7 +1887,7 @@ async function leerImport(file) {
   const box = $("pimpRes"); box.textContent = "Leyendo " + file.name + "…"; importar = null;
   let res;
   try {
-    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=37");
+    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=38");
     res = armarProductos(await leerPlanilla(file));
   } catch (e) {
     box.innerHTML = ""; const d = document.createElement("div"); d.className = "imp-err";

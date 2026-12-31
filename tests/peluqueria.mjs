@@ -76,7 +76,7 @@ if (shots) await (await page.$("#turnosCfg")).screenshot({ path: `${shots}/pelu-
 await page.click("#cfgBack");
 
 // Dos visitas viejas de Caro (para la fidelización, más abajo)
-await page.evaluate(() => { const db = window.__SB__.__db; const b = db.businesses[0].id; ["2026-01-05", "2026-02-02"].forEach(d => db.turnos.push({ id: crypto.randomUUID(), business_id: b, day: d.replace("2026", "2020"), hora: "10:00", minutos: 30, cliente: "Caro", telefono: "3329 444444", servicio: "", precio: null, atiende: "", nota: "", estado: "atendido", origen: "local" })) });
+await page.evaluate(() => { const db = window.__SB__.__db; const b = db.businesses[0].id; ["2026-01-05", "2026-02-02"].forEach(d => db.turnos.push({ id: crypto.randomUUID(), business_id: b, day: d.replace("2026", "2020"), hora: "10:00", minutos: 30, cliente: "Caro", telefono: "3329 444444", servicio: "", precio: null, atiende: "", nota: "", estado: "atendido", sale_id: crypto.randomUUID(), origen: "local" })); db.turnos.push({ id: crypto.randomUUID(), business_id: b, day: "2020-03-02", hora: "10:00", minutos: 30, cliente: "Caro", telefono: "3329 444444", servicio: "", precio: null, atiende: "", nota: "", estado: "atendido", sale_id: null, origen: "local" }) });
 // 2. Agenda: elegir barbero, comentario, repetir y avisarle al barbero
 await page.click("#tabTurnos");
 await page.click("#tNuevo");
@@ -153,10 +153,22 @@ check(await page.evaluate(() => !window.__SB__.__db.turnos.some(t => t.cliente =
 await page.click("#tNuevo"); await page.fill("#thora", "15:00"); await page.fill("#tcli", "Carolina"); await page.fill("#ttel", "+54 9 3329 444444"); await page.click("#tGuardar");
 await page.waitForFunction(() => document.getElementById("tLista").textContent.includes("Carolina"));
 await page.waitForFunction(() => document.getElementById("tLista").textContent.includes("🎁"));
-check((await page.textContent('#tLista .turno:has-text("Carolina")')).includes("🎁 Visita 3: Corte gratis"), "reconoce al cliente por su WhatsApp y avisa que le toca el regalo");
+check((await page.textContent('#tLista .turno:has-text("Carolina")')).includes("🎁 Al cobrar, visita 3: Corte gratis"), "reconoce al cliente por su WhatsApp, cuenta solo los turnos cobrados y avisa que le toca el regalo");
 await page.click('#tLista .turno:has-text("Carolina") .chip:text-is("Cobrar")');
 check((await page.textContent("#tCobroTxt")).includes("Le toca: Corte gratis"), "al cobrar, recuerda el regalo");
 await page.click("#tCobroNo");
+// Antes del regalo, muestra visitas cobradas y reservas
+await page.click("#tabTurnos"); await page.click("#tNuevo"); await page.fill("#thora", "16:00"); await page.fill("#tcli", "Mati"); await page.fill("#ttel", "3329 777777"); await page.click("#tGuardar");
+await page.waitForFunction(() => document.getElementById("tLista").textContent.includes("Mati"));
+await page.click("#tNuevo"); await page.fill("#thora", "17:00"); await page.fill("#tcli", "Mati"); await page.fill("#ttel", "3329 777777"); await page.click("#tGuardar");
+await page.waitForFunction(() => document.getElementById("tLista").textContent.includes("0 visitas · 2 reservas"));
+check(true, "cada turno reservado se cuenta como reserva, y no como visita hasta cobrarlo");
+await page.click('#tLista .turno:has-text("16:00") .chip:text-is("Cobrar")');
+await page.waitForSelector("#venta:not([hidden])"); await page.fill("#monto", "8000"); await page.click("#enviar");
+await page.waitForFunction(() => document.getElementById("msg").textContent.includes("Venta anotada"));
+await page.click("#tabTurnos");
+await page.waitForFunction(() => document.getElementById("tLista").textContent.includes("1 visita · 2 reservas"));
+check((await page.textContent('#tLista .turno:has-text("16:00")')).includes("Visita 1"), "al cobrarlo, cuenta como visita");
 if (shots) { await page.click("#tabTurnos"); await page.screenshot({ path: `${shots}/pelu-agenda.png`, fullPage: true }) }
 
 // 4. El cliente elige barbero, deja un comentario y, si el día está lleno, se anota en espera

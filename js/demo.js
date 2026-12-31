@@ -119,7 +119,7 @@
     [["Caro", "3329 455001"], ["Nico", "3329 455002"]].forEach(([nombre, telefono], i) => db.barberos.push({ id: id(), business_id: b, nombre, telefono, activo: true, position: i + 1, created_at: dia(50).toISOString() }));
     db.businesses[0].fidelidad = { visitas: 10, premio: "Un corte gratis" };
     const juan = db.turnos.find(t => t.cliente === "Juan Torres");
-    for (let k = 1; k <= 9; k++) db.turnos.push({ ...juan, id: id(), day: iso(dia(k * 21)), estado: "atendido", created_at: dia(k * 21).toISOString() });
+    for (let k = 1; k <= 9; k++) db.turnos.push({ ...juan, id: id(), day: iso(dia(k * 21)), estado: "atendido", sale_id: id(), created_at: dia(k * 21).toISOString() });
     const tomas = db.turnos.find(t => t.cliente === "Tomás Díaz"); tomas.serie = id(); tomas.avisado = true; tomas.confirmado = true;
     [1, 2, 3].forEach(k => db.turnos.push({ ...tomas, id: id(), day: iso(dia(-21 * k)), avisado: false, confirmado: false }));
     db.turnos.find(t => t.cliente === "Valentina López").avisado = true;
