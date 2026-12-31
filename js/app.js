@@ -1,5 +1,6 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY, CONTACTO_WHATSAPP, CONTACTO_EMAIL } from "./config.js";
 import { COLORES, aplicarMarca, colorValido, prepararLogo } from "./marca.js";
+import { iniciarInstalar } from "./instalar.js";
 
 // ---------------------------------------------------------------
 // Utilidades
@@ -2264,7 +2265,7 @@ async function leerImport(file) {
   const box = $("pimpRes"); box.textContent = "Leyendo " + file.name + "…"; importar = null;
   let res;
   try {
-    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=41");
+    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=42");
     res = armarProductos(await leerPlanilla(file));
   } catch (e) {
     box.innerHTML = ""; const d = document.createElement("div"); d.className = "imp-err";
@@ -2685,4 +2686,5 @@ async function boot() {
   });
 }
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => { });
+iniciarInstalar();
 boot();
