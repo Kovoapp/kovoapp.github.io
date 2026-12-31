@@ -43,6 +43,7 @@ await page.click("#cfg");
 check(await page.isHidden("#pelWrap"), "en un comercio no aparecen los barberos");
 await page.selectOption("#crubro", "peluqueria");
 await page.waitForSelector("#pelWrap:not([hidden])");
+check((await page.getAttribute("#pn", "placeholder")) === "Ej: Cera para peinar" && (await page.getAttribute("#nNueva", "placeholder")) === "Ej: pedir shampoo", "en peluquería, los ejemplos son de peluquería");
 await page.click("#bAdd");
 check((await page.textContent("#bMsg")).includes("nombre"), "sin nombre no agrega barbero");
 await page.fill("#bNom", "Juan"); await page.fill("#bTel", "3329 111111"); await page.click("#bAdd");
