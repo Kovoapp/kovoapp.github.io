@@ -99,6 +99,7 @@ window.crearMemoria = (opciones = {}) => {
       const resB = sl => db.businesses.find(x => x.reservas && x.turnos && x.reservas_slug === String(sl || "").trim().toLowerCase());
       const aMin = h => { const [x, y] = h.split(":").map(Number); return x * 60 + y };
       const barbs = b => db.barberos.filter(x => x.business_id === b.id && x.activo !== false).sort((x, y) => x.position - y.position);
+      if (name === "reservas_marca") { const b = resB(a.p_slug); return { data: b ? { color: b.color || null, fondo: b.fondo || "auto", logo: b.logo || null } : null, error: null } }
       if (name === "reservas_info") { const b = resB(a.p_slug); return { data: b ? { nombre: b.name, horario: b.reservas_horario, hoy: today(), pais: b.pais || "AR", servicios: db.products.filter(p => p.business_id === b.id && p.unit === "u" && (p.stock ?? null) === null).map(p => ({ nombre: p.name, precio: p.price })).sort((x, y) => x.nombre.localeCompare(y.nombre)), barberos: barbs(b).map(x => x.nombre) } : null, error: null } }
       if (name === "reservas_ocupado") { const b = resB(a.p_slug); return { data: b ? db.turnos.filter(t => t.business_id === b.id && t.day === a.p_day && t.estado !== "no_vino").map(t => ({ hora: t.hora, minutos: t.minutos, atiende: t.atiende })) : [], error: null } }
       if (name === "reservar_turno") {

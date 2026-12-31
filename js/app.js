@@ -1,4 +1,5 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY, CONTACTO_WHATSAPP, CONTACTO_EMAIL } from "./config.js";
+import { COLORES, aplicarMarca, colorValido, prepararLogo } from "./marca.js";
 
 // ---------------------------------------------------------------
 // Utilidades
@@ -43,6 +44,8 @@ function errMsg(e) {
   if (/already_owner/.test(m)) return "Tu cuenta ya tiene un negocio. Para crear otro, escribinos y te pasamos un código.";
   if (/fiado_sin_cliente/.test(m)) return "Para fiar, escribí el nombre del cliente.";
   if (/foreign key|23503/i.test(m)) return "No se puede quitar: tiene fiado anotado. Primero tiene que quedar en cero.";
+  if (/color|fondo|logo/.test(m) && /column|schema cache|PGRST204|does not exist/i.test(m)) return "Falta actualizar la base de datos para cambiar la apariencia (supabase/apariencia.sql).";
+  if (/logo_check/.test(m)) return "Ese logo no se pudo guardar. Probá con otra imagen PNG o JPG.";
   if (/notas/.test(m) && /column|schema cache|PGRST20[45]|does not exist|relation/i.test(m)) return "Falta actualizar la base de datos para usar el anotador (supabase/notas.sql).";
   if (/barberos|espera|fidelidad|serie|avisado|confirmado/.test(m) && /column|schema cache|PGRST20[45]|does not exist|relation/i.test(m)) return "Falta actualizar la base de datos para las funciones de peluquería (supabase/peluqueria.sql).";
   if (/turnos/.test(m) && /column|schema cache|PGRST20[45]|does not exist|relation/i.test(m)) return "Falta actualizar la base de datos para usar los turnos (supabase/turnos.sql).";
@@ -463,8 +466,53 @@ function pintaRed() {
 }
 
 let started = false;
+// Ajustes → Apariencia. Se ve el cambio al toque y se guarda con el botón.
+let mColor = null, mLogo = null;
+function pintaMarcaCfg() {
+  $("mColores").innerHTML = "";
+  COLORES.forEach(c => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "marca-c"; b.style.background = c; b.setAttribute("aria-label", "Color " + c);
+    b.setAttribute("aria-pressed", String((mColor || COLORES[0]) === c));
+    b.onclick = () => { mColor = c; $("mColor").value = c; pintaMarcaCfg(); pintaMarca(mColor, $("mFondo").value, mLogo) };
+    $("mColores").appendChild(b);
+  });
+  $("mColor").value = mColor || COLORES[0];
+  const p = $("mLogoPrev"); p.classList.toggle("con-logo", !!mLogo);
+  p.innerHTML = mLogo ? "" : LOGO_KOVO; if (mLogo) { const i = new Image(); i.src = mLogo; i.alt = ""; p.appendChild(i) }
+  $("mLogoQuitar").hidden = !mLogo;
+}
+function wireMarca() {
+  $("mColor").oninput = () => { mColor = $("mColor").value; pintaMarcaCfg(); pintaMarca(mColor, $("mFondo").value, mLogo) };
+  $("mFondo").onchange = () => pintaMarca(mColor, $("mFondo").value, mLogo);
+  $("mLogo").onchange = async () => {
+    const f = $("mLogo").files[0]; $("mLogo").value = "";
+    if (!f) return;
+    try { mLogo = await prepararLogo(f); say("mMsg", "") }
+    catch (e) { return say("mMsg", e.message === "logo_grande" ? "Esa imagen es muy pesada aun achicada. Probá con una más simple." : "Elegí una imagen PNG, JPG o WEBP.", true) }
+    pintaMarcaCfg(); pintaMarca(mColor, $("mFondo").value, mLogo);
+  };
+  $("mLogoQuitar").onclick = () => { mLogo = null; pintaMarcaCfg(); pintaMarca(mColor, $("mFondo").value, mLogo) };
+  $("mKovo").onclick = () => { mColor = null; $("mFondo").value = "auto"; pintaMarcaCfg(); pintaMarca(null, "auto", mLogo) };
+  $("mGuardar").onclick = async () => {
+    const cambio = { color: mColor, fondo: $("mFondo").value, logo: mLogo };
+    $("mGuardar").disabled = true;
+    const { error } = await sb.from("businesses").update(cambio).eq("id", biz.id);
+    $("mGuardar").disabled = false;
+    if (error) { pintaMarca(biz.color, biz.fondo, biz.logo); return say("mMsg", errMsg(error), true) }
+    Object.assign(biz, cambio); say("mMsg", "Listo, quedó guardada para todo tu equipo."); toast("Apariencia guardada");
+  };
+}
+// La marca del negocio: color, fondo y logo en el encabezado.
+const LOGO_KOVO = document.querySelector("#screen-app .top .logo").innerHTML;
+function pintaMarca(color, fondo, logo) {
+  aplicarMarca(color, fondo);
+  const el = document.querySelector("#screen-app .top .logo");
+  el.classList.toggle("con-logo", !!logo);
+  if (logo) { el.innerHTML = ""; const i = new Image(); i.src = logo; i.alt = ""; el.appendChild(i) } else el.innerHTML = LOGO_KOVO;
+}
 function startApp() {
   $("bizName").textContent = biz.name;
+  pintaMarca(biz.color, biz.fondo, biz.logo);
   document.title = biz.name + " · Caja";
   const t = new Date().toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
   $("hoyTxt").textContent = t.charAt(0).toUpperCase() + t.slice(1);
@@ -1245,6 +1293,7 @@ function printTicket(s) {
   const add = (txt, cls) => { const d = document.createElement("div"); d.textContent = txt; if (cls) d.className = cls; t.appendChild(d) };
   const row = (a, b, cls) => { const d = document.createElement("div"); d.className = "tr " + (cls || ""); const x = document.createElement("span"); x.textContent = a; const y = document.createElement("span"); y.textContent = b; d.append(x, y); t.appendChild(d) };
   const line = () => { const d = document.createElement("div"); d.className = "ts"; t.appendChild(d) };
+  if (biz.logo) { const i = new Image(); i.src = biz.logo; i.className = "tlogo"; i.alt = ""; t.appendChild(i) }
   add(biz.name, "tc tb"); add(shopName(s.shop_id), "tc");
   add(new Date(s.created_at).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" }), "tc");
   if (s.client_name) add("Cliente: " + s.client_name, "tc");
@@ -1636,6 +1685,7 @@ function pintarBal() {
 // ---------------------------------------------------------------
 let punit = "Unidad";
 function renderSettings() {
+  mColor = colorValido(biz.color) ? biz.color : null; mLogo = biz.logo || null; $("mFondo").value = biz.fondo || "auto"; pintaMarcaCfg();
   $("cbiz").value = biz.name; $("cpais").value = paisBiz(); $("pie").value = biz.ticket_footer || ""; $("cfiado").checked = !!biz.fiado; $("cturnos").checked = !!biz.turnos; $("cnotas").checked = !!biz.notas; pintaReservas(); pintaPelu();
   chips($("anchos"), ["58 mm", "80 mm"], () => anchoTxt, v => { anchoTxt = v; store.set("ancho", v); aplicarAncho() });
   if (!isMgr()) return;
@@ -1887,7 +1937,7 @@ async function leerImport(file) {
   const box = $("pimpRes"); box.textContent = "Leyendo " + file.name + "…"; importar = null;
   let res;
   try {
-    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=38");
+    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=39");
     res = armarProductos(await leerPlanilla(file));
   } catch (e) {
     box.innerHTML = ""; const d = document.createElement("div"); d.className = "imp-err";
@@ -2149,9 +2199,11 @@ function wireOnce() {
     downloadCsv("copia-seguridad-" + monthRange()[0] + ".csv", f);
   };
   $$("#tabs .tab").forEach(b => b.onclick = () => goTab(b.dataset.t));
-  $("cfg").onclick = () => $("cfgbox").hidden ? abrir("ajustes") : cerrar();
   $("adm").onclick = () => $("adminbox").hidden ? abrir("admin") : cerrar();
-  $("cfgBack").onclick = cerrar; $("admBack").onclick = cerrar;
+  // Al salir de Ajustes sin guardar, vuelve la apariencia guardada.
+  const cerrarCfg = () => { pintaMarca(biz.color, biz.fondo, biz.logo); cerrar() };
+  $("cfg").onclick = () => $("cfgbox").hidden ? abrir("ajustes") : cerrarCfg();
+  $("cfgBack").onclick = cerrarCfg; $("admBack").onclick = cerrar;
   $("vistaVolver").onclick = () => verComo(realRole);
   // El botón "atrás" del celular cierra Ajustes o el panel en vez de salir de la app.
   window.addEventListener("popstate", () => mostrarPantalla(history.state && history.state.pantalla || null));
@@ -2169,6 +2221,7 @@ function wireOnce() {
     if (error) { $("cfiado").checked = !on; return aviso(errMsg(error)) }
     toast(on ? "Fiado activado: ya aparece como medio de pago" : "Fiado desactivado"); reloadRefs();
   };
+  wireMarca();
   $("crubro").onchange = async () => {
     const p = $("crubro").value === "peluqueria";
     const { error } = await sb.from("businesses").update({ turnos: p }).eq("id", biz.id);
