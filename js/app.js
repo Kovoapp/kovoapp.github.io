@@ -196,7 +196,7 @@ function pintaSRubro() {
   const p = sRubro === "peluqueria";
   $$("#srubro button").forEach(b => { const on = b.dataset.r === sRubro; b.classList.toggle("on", on); b.setAttribute("aria-checked", on) });
   $("srubroTxt").textContent = p ? "Peluquerías, barberías y estética: agenda de turnos, turnos online y la caja." : "Kiosco, almacén, dietética, verdulería, carnicería y otros negocios que venden productos.";
-  $("sname").placeholder = p ? "Ej: Peluquería Sofi" : "Ej: Dietética La Cumbre";
+  $("sname").placeholder = p ? "Ej: Peluquería Sofi" : "Ej: Almacén La Esquina";
   $("swholeRow").hidden = p; if (p) $("swhole").checked = false;
 }
 $$("#srubro button").forEach(b => b.onclick = () => { sRubro = b.dataset.r; store.set("rubro", sRubro); pintaSRubro() });
@@ -2318,7 +2318,7 @@ async function leerImport(file) {
   const box = $("pimpRes"); box.textContent = "Leyendo " + file.name + "…"; importar = null;
   let res;
   try {
-    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=42");
+    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=43");
     res = armarProductos(await leerPlanilla(file));
   } catch (e) {
     box.innerHTML = ""; const d = document.createElement("div"); d.className = "imp-err";
@@ -2459,6 +2459,9 @@ function pintaRubro() {
   $("turnosCfg").hidden = !p || !isMgr();
   $("fiadoCfg").hidden = (p && !biz.fiado) || !isMgr();
   $("crubro").value = p ? "peluqueria" : "comercio";
+  // Los ejemplos de los campos, según el rubro.
+  $("pn").placeholder = p ? "Ej: Cera para peinar" : "Ej: Gaseosa 1,5 L";
+  $("nNueva").placeholder = p ? "Ej: pedir shampoo" : "Ej: pedir pan";
 }
 function refresh() {
   if (tab === "resumen") cargarResumen();
@@ -2673,8 +2676,9 @@ function wireOnce() {
   $("aumOk").onclick = aumentar;
   $("pimpPick").onclick = () => $("pimpFile").click();
   $("pimpFile").onchange = () => { const f = $("pimpFile").files[0]; $("pimpFile").value = ""; if (f) leerImport(f) };
-  $("pimpModelo").onclick = () => downloadCsv("productos-kovo.csv", [["Nombre", "Precio", "Costo", "Código", "Stock", "Unidad"],
-    ["Almendras peladas", 12000, 8500, "", 5, "kg"], ["Yerba 1 kg", 3200, 2300, "7790000000017", 24, "u"]]);
+  $("pimpModelo").onclick = () => downloadCsv("productos-kovo.csv", [["Nombre", "Precio", "Costo", "Código", "Stock", "Unidad"]].concat(esPelu()
+    ? [["Corte", 8000, "", "", "", "u"], ["Cera para peinar", 6500, 4000, "7790000000017", 12, "u"]]
+    : [["Queso cremoso", 12000, 8500, "", 5, "kg"], ["Gaseosa 1,5 L", 3200, 2300, "7790000000017", 24, "u"]]));
   $("sugBtn").onclick = enviarSugerencia;
   $("padd").onclick = async () => {
     const name = $("pn").value.trim(), price = parseFloat($("pp").value), code = $("pc").value.trim(), st = $("ps").value.trim(), co = $("pco").value.trim();
