@@ -28,6 +28,9 @@ PSQL=(psql "$PGURL" -v ON_ERROR_STOP=1 -q -t -o /dev/null)
 "${PSQL[@]}" -f reservas_test.sql
 "${PSQL[@]}" -f pais_test.sql
 "${PSQL[@]}" -f cobro_pais_test.sql
+"${PSQL[@]}" -f ../clientes.sql
+"${PSQL[@]}" -f ../clientes.sql
 "${PSQL[@]}" -f peluqueria_test.sql
+"${PSQL[@]}" -f clientes_test.sql
 "${PSQL[@]}" -f ../reservas.sql  # correr reservas.sql encima no da error
 "${PSQL[@]}" -f ../peluqueria.sql

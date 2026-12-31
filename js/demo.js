@@ -123,6 +123,24 @@
     const tomas = db.turnos.find(t => t.cliente === "Tomás Díaz"); tomas.serie = id(); tomas.avisado = true; tomas.confirmado = true;
     [1, 2, 3].forEach(k => db.turnos.push({ ...tomas, id: id(), day: iso(dia(-21 * k)), avisado: false, confirmado: false }));
     db.turnos.find(t => t.cliente === "Valentina López").avisado = true;
+    // Suscripciones, un sorteo y la tienda online.
+    const pl1 = { id: id(), business_id: b, nombre: "Mensual 4 cortes", precio: 28000, dias: 30, cortes: 4, activo: true, created_at: dia(40).toISOString() };
+    const pl2 = { id: id(), business_id: b, nombre: "Ilimitado", precio: 45000, dias: 30, cortes: null, activo: true, created_at: dia(40).toISOString() };
+    db.planes.push(pl1, pl2);
+    const s1 = { id: id(), business_id: b, plan_id: pl1.id, plan_nombre: pl1.nombre, cliente: "Martín Gómez", telefono: db.turnos.find(t => t.cliente === "Martín Gómez").telefono, desde: iso(dia(10)), hasta: iso(dia(-19)), cortes: 4, precio: 28000, sale_id: id(), created_at: dia(10).toISOString(), created_by: user.id };
+    const s2 = { id: id(), business_id: b, plan_id: pl2.id, plan_nombre: pl2.nombre, cliente: "Juan Torres", telefono: juan.telefono, desde: iso(dia(27)), hasta: iso(dia(-2)), cortes: null, precio: 45000, sale_id: id(), created_at: dia(27).toISOString(), created_by: user.id };
+    const s3 = { id: id(), business_id: b, plan_id: pl1.id, plan_nombre: pl1.nombre, cliente: "Ana Martínez", telefono: "3329 466120", desde: iso(dia(40)), hasta: iso(dia(11)), cortes: 4, precio: 28000, sale_id: id(), created_at: dia(40).toISOString(), created_by: user.id };
+    db.suscripciones.push(s1, s2, s3);
+    db.turnos.find(t => t.cliente === "Martín Gómez" && t.day === iso(dia(0))).suscripcion_id = s1.id;
+    [3, 10].forEach(k => db.turnos.push({ ...juan, id: id(), day: iso(dia(k)), estado: "atendido", sale_id: null, suscripcion_id: s2.id }));
+    const so = { id: id(), business_id: b, titulo: "Sorteo de verano", premio: "Un perfume importado", ganador: "", ganador_tel: "", sorteado_at: null, created_at: dia(5).toISOString() };
+    db.sorteos.push(so);
+    ["Lucía Fernández", "Martín Gómez", "Sofía Pérez", "Tomás Díaz"].forEach(n => db.sorteo_participantes.push({ id: id(), sorteo_id: so.id, business_id: b, cliente: n, telefono: "", created_at: dia(4).toISOString() }));
+    [["Perfume importado 100 ml", 65000, 4500, 3], ["Remera negra con logo", 18000, 9000, 12], ["Gorra trucker", 14000, 7000, 6]].forEach(([name, price, cost, stock], i) => {
+      const p = { id: id(), business_id: b, name, price, unit: "u", code: "", stock, en_tienda: true, created_at: dia(30).toISOString() }; db.products.push(p); db.product_costs.push({ product_id: p.id, business_id: b, cost });
+    });
+    db.products.filter(p => /^(Shampoo|Cera)/.test(p.name)).forEach(p => { p.en_tienda = true });
+    Object.assign(db.businesses[0], { tienda: true, tienda_whatsapp: "3329 400000" });
     db.espera.push({ id: id(), business_id: b, day: iso(dia(0)), cliente: "Paula Medina", telefono: "3329 478812", nota: "Cualquier horario de la tarde", origen: "online", avisado: false, created_at: new Date().toISOString(), created_by: null });
     window.__DEMO_TAB__ = "turnos";
   }
