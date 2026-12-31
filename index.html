@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=41">
+<link rel="stylesheet" href="styles.css?v=42">
 </head>
 <body>
 
@@ -256,6 +256,7 @@
         <div><label for="bNom" style="margin-top:0">Nombre</label><input id="bNom" maxlength="60" autocomplete="off" placeholder="Ej: Juan"></div>
         <div><label for="bTel" style="margin-top:0">WhatsApp <span class="opt">(opcional)</span></label><input id="bTel" type="tel" inputmode="tel" maxlength="30" autocomplete="off"></div>
       </div>
+      <div id="bLocWrap" hidden><label for="bLocal">Local</label><select id="bLocal"></select></div>
       <button type="button" class="btn sm" id="bAdd">+ Agregar barbero</button>
       <div class="ok" id="bMsg"></div>
 
@@ -502,6 +503,7 @@
     <div class="row t-nav"><button type="button" class="chip camb" id="tPrev">‹ Día anterior</button><button type="button" class="chip camb" id="tNext">Día siguiente ›</button></div>
     <div class="mu t-res" id="tRes"></div>
     <div class="note t-regalo" id="tRegalo" hidden></div>
+    <div class="row t-barb" id="tLoc" hidden></div>
     <div class="row t-barb" id="tBarb" hidden></div>
     <div id="tLista" class="t-lista"></div>
     <button type="button" class="btn" id="tNuevo">+ Nuevo turno</button>
@@ -509,6 +511,7 @@
   <div class="card" id="eCard" hidden>
     <h2 class="card-title">Lista de espera <span class="pill" id="eCant" hidden></span></h2>
     <div class="mu">Los que quieren venir este día si se libera un lugar. Cuando alguien cancela, avisales por WhatsApp.</div>
+    <div class="note e-rescate" id="eRescate" hidden></div>
     <div class="note" id="eLibre" hidden></div>
     <div id="eLista" class="t-lista"></div>
     <div class="t-2" style="margin-top:8px">
@@ -538,6 +541,10 @@
     <div class="mu" id="tservTot" style="margin-top:4px"></div>
     <label for="tprecio">Precio ($) <span class="opt">(opcional)</span></label>
     <input id="tprecio" type="number" inputmode="decimal" placeholder="0">
+    <div id="tLocWrap" hidden>
+      <label>Local</label>
+      <div class="row" id="tLocChips"></div>
+    </div>
     <label for="tatiende" id="tatLbl">Atiende <span class="opt">(opcional)</span></label>
     <div class="row" id="tatChips" hidden></div>
     <input id="tatiende" list="tatList" autocomplete="off" maxlength="60" placeholder="Quién lo atiende">
@@ -722,8 +729,8 @@
 <div id="ticket"></div>
 <script>
   // Demo con datos de ejemplo (app/?demo): carga una base en memoria antes que la app.
-  if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="js/memoria.js?v=41"><\/script><script src="js/demo.js?v=41"><\/script>');
+  if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="js/memoria.js?v=42"><\/script><script src="js/demo.js?v=42"><\/script>');
 </script>
-<script type="module" src="js/app.js?v=41"></script>
+<script type="module" src="js/app.js?v=42"></script>
 </body>
 </html>

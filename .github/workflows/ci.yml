@@ -70,3 +70,5 @@ jobs:
         run: node tests/peluqueria.mjs
       - name: Probar suscripciones, sorteos y tienda
         run: node tests/clientes.mjs
+      - name: Probar varios locales y lista de espera
+        run: node tests/locales.mjs

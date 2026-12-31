@@ -68,10 +68,10 @@ revoke all on function public.susc_in_business(uuid, uuid) from public, anon;
 grant execute on function public.susc_in_business(uuid, uuid) to authenticated;
 drop policy if exists turnos_insert on public.turnos;
 create policy turnos_insert on public.turnos for insert with check (
-  public.is_member(business_id) and created_by = auth.uid() and public.sale_in_business(sale_id, business_id) and public.susc_in_business(suscripcion_id, business_id));
+  public.is_member(business_id) and created_by = auth.uid() and public.sale_in_business(sale_id, business_id) and public.susc_in_business(suscripcion_id, business_id) and public.shop_in_business(shop_id, business_id));
 drop policy if exists turnos_update on public.turnos;
 create policy turnos_update on public.turnos for update using (public.is_member(business_id))
-  with check (public.is_member(business_id) and public.sale_in_business(sale_id, business_id) and public.susc_in_business(suscripcion_id, business_id));
+  with check (public.is_member(business_id) and public.sale_in_business(sale_id, business_id) and public.susc_in_business(suscripcion_id, business_id) and public.shop_in_business(shop_id, business_id));
 
 -- Sorteos (ropa, perfumes...): se anotan participantes y la app elige un ganador al azar.
 create table if not exists public.sorteos (

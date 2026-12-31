@@ -16,8 +16,8 @@ window.crearMemoria = (opciones = {}) => {
     openings: () => ({}), product_costs: () => ({}), sale_costs: () => ({}),
     fiados: () => ({ id: uuid(), kind: "pago", day: today(), created_at: new Date().toISOString(), created_by: session && session.user.id }),
     notas: () => ({ id: uuid(), hecha: false, created_at: new Date().toISOString(), created_by: session && session.user.id }),
-    turnos: () => ({ id: uuid(), origen: "local", serie: null, suscripcion_id: null, avisado: false, confirmado: false, minutos: 30, telefono: "", servicio: "", precio: null, atiende: "", nota: "", estado: "pendiente", sale_id: null, created_at: new Date().toISOString(), created_by: session && session.user.id }),
-    barberos: () => ({ id: uuid(), telefono: "", activo: true, position: 0, created_at: new Date().toISOString() }),
+    turnos: () => ({ id: uuid(), origen: "local", serie: null, suscripcion_id: null, shop_id: null, de_espera: false, avisado: false, confirmado: false, minutos: 30, telefono: "", servicio: "", precio: null, atiende: "", nota: "", estado: "pendiente", sale_id: null, created_at: new Date().toISOString(), created_by: session && session.user.id }),
+    barberos: () => ({ id: uuid(), telefono: "", shop_id: null, activo: true, position: 0, created_at: new Date().toISOString() }),
     espera: () => ({ id: uuid(), telefono: "", nota: "", origen: "local", avisado: false, created_at: new Date().toISOString(), created_by: session && session.user.id }),
     planes: () => ({ id: uuid(), activo: true, dias: 30, cortes: null, created_at: new Date().toISOString() }),
     suscripciones: () => ({ id: uuid(), telefono: "", cortes: null, precio: 0, sale_id: null, created_at: new Date().toISOString(), created_by: session && session.user.id }),
@@ -103,17 +103,20 @@ window.crearMemoria = (opciones = {}) => {
       // Turnos online: imitan reservas_info, reservas_ocupado y reservar_turno (supabase/reservas.sql).
       const resB = sl => db.businesses.find(x => x.reservas && x.turnos && x.reservas_slug === String(sl || "").trim().toLowerCase());
       const aMin = h => { const [x, y] = h.split(":").map(Number); return x * 60 + y };
+      const locs = b => db.shops.filter(x => x.business_id === b.id && x.active && x.kind === "retail").sort((x, y) => x.position - y.position);
       const barbs = b => db.barberos.filter(x => x.business_id === b.id && x.activo !== false).sort((x, y) => x.position - y.position);
       if (name === "reservas_marca") { const b = resB(a.p_slug); return { data: b ? { color: b.color || null, fondo: b.fondo || "auto", logo: b.logo || null } : null, error: null } }
-      if (name === "reservas_info") { const b = resB(a.p_slug); return { data: b ? { nombre: b.name, horario: b.reservas_horario, hoy: today(), pais: b.pais || "AR", servicios: db.products.filter(p => p.business_id === b.id && p.unit === "u" && (p.stock ?? null) === null).map(p => ({ nombre: p.name, precio: p.price })).sort((x, y) => x.nombre.localeCompare(y.nombre)), barberos: barbs(b).map(x => x.nombre), varios: true } : null, error: null } }
-      if (name === "reservas_ocupado") { const b = resB(a.p_slug); return { data: b ? db.turnos.filter(t => t.business_id === b.id && t.day === a.p_day && t.estado !== "no_vino").map(t => ({ hora: t.hora, minutos: t.minutos, atiende: t.atiende })) : [], error: null } }
+      if (name === "reservas_info") { const b = resB(a.p_slug); return { data: b ? { nombre: b.name, horario: b.reservas_horario, hoy: today(), pais: b.pais || "AR", servicios: db.products.filter(p => p.business_id === b.id && p.unit === "u" && (p.stock ?? null) === null).map(p => ({ nombre: p.name, precio: p.price })).sort((x, y) => x.nombre.localeCompare(y.nombre)), barberos: barbs(b).map(x => x.nombre), varios: true, locales: locs(b).length > 1 ? locs(b).map(x => ({ id: x.id, nombre: x.name })) : [], barb_local: Object.fromEntries(barbs(b).map(x => [x.nombre, x.shop_id || null])) } : null, error: null } }
+      if (name === "reservas_ocupado") { const b = resB(a.p_slug); return { data: b ? db.turnos.filter(t => t.business_id === b.id && t.day === a.p_day && t.estado !== "no_vino").map(t => ({ hora: t.hora, minutos: t.minutos, atiende: t.atiende, shop_id: t.shop_id || null })) : [], error: null } }
       if (name === "reservar_turno") {
         const b = resB(a.p_slug); if (!b) return { data: null, error: { message: "reserva_cerrada" } };
         const h = b.reservas_horario, dur = h.minutos, ini = aMin(a.p_hora), fin = ini + dur;
         if (!String(a.p_cliente || "").trim()) return { data: null, error: { message: "reserva_sin_nombre" } };
         if (String(a.p_telefono || "").replace(/\D/g, "").length < 8) return { data: null, error: { message: "reserva_sin_telefono" } };
-        const pisa = db.turnos.filter(t => t.business_id === b.id && t.day === a.p_day && t.estado !== "no_vino" && aMin(t.hora) < fin && ini < aMin(t.hora) + t.minutos);
-        const bs = barbs(b), pide = String(a.p_barbero || "").trim();
+        const ls = locs(b); let loc = ls.length > 1 ? a.p_local : null;
+        if (ls.length > 1 && !ls.some(x => x.id === loc)) { if (!("p_local" in a)) loc = ls[0].id; else return { data: null, error: { message: "reserva_local" } } }
+        const pisa = db.turnos.filter(t => t.business_id === b.id && t.day === a.p_day && t.estado !== "no_vino" && (!loc || !t.shop_id || t.shop_id === loc) && aMin(t.hora) < fin && ini < aMin(t.hora) + t.minutos);
+        const bs = barbs(b).filter(x => !loc || !x.shop_id || x.shop_id === loc), pide = String(a.p_barbero || "").trim();
         if (pide && !bs.some(x => x.nombre === pide)) return { data: null, error: { message: "reserva_barbero" } };
         if (pisa.length >= (bs.length || h.lugares || 1)) return { data: null, error: { message: "reserva_ocupado" } };
         let quien = "";
@@ -121,7 +124,7 @@ window.crearMemoria = (opciones = {}) => {
         const nombres = String(a.p_servicio || "").split(" + ").filter(Boolean), ps = nombres.map(n => db.products.find(x => x.business_id === b.id && x.name === n.trim()));
         if (ps.some(x => !x)) return { data: null, error: { message: "reserva_servicio" } };
         const p = ps.length ? { price: ps.reduce((s, x) => s + x.price, 0) } : null;
-        const t = { ...defaults.turnos(), business_id: b.id, day: a.p_day, hora: a.p_hora, minutos: dur, cliente: a.p_cliente.trim(), telefono: a.p_telefono.trim(), servicio: a.p_servicio || "", precio: p ? p.price : null, atiende: quien, nota: String(a.p_comentario || "").trim().slice(0, 300), origen: "online", created_by: b.created_by };
+        const t = { ...defaults.turnos(), business_id: b.id, day: a.p_day, hora: a.p_hora, minutos: dur, cliente: a.p_cliente.trim(), telefono: a.p_telefono.trim(), servicio: a.p_servicio || "", precio: p ? p.price : null, atiende: quien, shop_id: loc, nota: String(a.p_comentario || "").trim().slice(0, 300), origen: "online", created_by: b.created_by };
         db.turnos.push(t); return { data: t.id, error: null };
       }
       if (name === "tienda_info") {
