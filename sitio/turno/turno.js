@@ -1,6 +1,7 @@
 // Página pública de turnos online: el cliente elige uno o varios servicios, día y hora libre, y deja su nombre y WhatsApp.
 // No tiene cuenta: todo pasa por las funciones de supabase/reservas.sql, que revisan cada pedido.
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../app/js/config.js";
+import { aplicarMarca } from "../app/js/marca.js";
 
 const $ = id => document.getElementById(id);
 // En España, euros; en Argentina y Uruguay, pesos con "$".
@@ -145,6 +146,12 @@ async function boot() {
   const ej = { AR: "3329 412345", UY: "099 123 456", ES: "612 345 678" }[info.pais] || "3329 412345";
   $("rTel").placeholder = "Ej: " + ej; ERR.reserva_sin_telefono = "Escribí tu WhatsApp, por ejemplo " + ej + ".";  document.title = "Sacá tu turno en " + info.nombre;
   $("rNom").textContent = info.nombre; $("rSub").textContent = "Elegí el día y la hora, y listo.";
+  // Color y logo del negocio. Si la base todavía no tiene la apariencia, queda la de Kovo.
+  sb.rpc("reservas_marca", { p_slug: slug }).then(({ data: m }) => {
+    if (!m) return;
+    aplicarMarca(m.color, m.fondo);
+    if (m.logo && /^data:image\//.test(m.logo)) { const i = new Image(); i.src = m.logo; i.alt = "Logo de " + info.nombre; i.className = "r-logo"; $("rNom").before(i) }
+  });
   const hayServ = info.servicios.length > 0, hayBarb = barbs().length > 0;
   let paso = 0;
   $("rServCard").hidden = !hayServ; if (hayServ) paso++;

@@ -19,6 +19,8 @@ PSQL=(psql "$PGURL" -v ON_ERROR_STOP=1 -q -t -o /dev/null)
 "${PSQL[@]}" -f ../cobro-pais.sql
 "${PSQL[@]}" -f ../peluqueria.sql
 "${PSQL[@]}" -f ../peluqueria.sql  # dos veces: se puede correr las veces que quieras
+"${PSQL[@]}" -f ../apariencia.sql
+"${PSQL[@]}" -f ../apariencia.sql
 "${PSQL[@]}" -f rls_test.sql
 "${PSQL[@]}" -f costos_test.sql
 "${PSQL[@]}" -f pago_mes_test.sql
@@ -32,5 +34,6 @@ PSQL=(psql "$PGURL" -v ON_ERROR_STOP=1 -q -t -o /dev/null)
 "${PSQL[@]}" -f ../clientes.sql
 "${PSQL[@]}" -f peluqueria_test.sql
 "${PSQL[@]}" -f clientes_test.sql
+"${PSQL[@]}" -f apariencia_test.sql
 "${PSQL[@]}" -f ../reservas.sql  # correr reservas.sql encima no da error
 "${PSQL[@]}" -f ../peluqueria.sql

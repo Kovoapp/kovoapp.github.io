@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=40">
+<link rel="stylesheet" href="styles.css?v=41">
 </head>
 <body>
 
@@ -173,6 +173,25 @@
     <select id="crubro"><option value="comercio">Comercio</option><option value="peluqueria">Peluquería, barbería o estética</option></select>
     <p class="mu" style="margin-top:6px">El tipo define qué ves: una peluquería tiene la agenda de turnos y los turnos online; un comercio, el fiado y la venta por mayor. El país define la hora de los turnos online, el código de WhatsApp de tus clientes y la moneda (en España, euros).</p>
     <button class="btn sm" id="cbizSave">Guardar</button>
+  </div>
+  <div class="card mgr" id="marcaCard">
+    <h2 class="card-title">Apariencia</h2>
+    <div class="mu">Tu color y tu logo en la caja, en el ticket y en tu página de turnos online.</div>
+    <label>Color principal</label>
+    <div class="row marca-colores" id="mColores"></div>
+    <div class="row" style="flex-wrap:nowrap;align-items:center;margin-top:8px"><input id="mColor" type="color" value="#1b1f3b" aria-label="Elegir otro color" style="width:56px;min-height:44px;padding:4px;flex:0 0 auto"><span class="mu">Otro color</span></div>
+    <label for="mFondo">Fondo</label>
+    <select id="mFondo"><option value="auto">Como el celular (claro de día, oscuro de noche)</option><option value="claro">Siempre claro</option><option value="oscuro">Siempre oscuro</option></select>
+    <label>Logo</label>
+    <div class="row" style="flex-wrap:nowrap;align-items:center;gap:12px">
+      <div class="logo marca-prev" id="mLogoPrev" aria-hidden="true"></div>
+      <label class="chip camb" style="margin:0;cursor:pointer">Subir logo<input id="mLogo" type="file" accept="image/png,image/jpeg,image/webp" hidden></label>
+      <button type="button" class="linkbtn" id="mLogoQuitar" hidden>Quitar</button>
+    </div>
+    <div class="mu" style="margin-top:6px">Mejor cuadrado y en PNG. Se achica solo.</div>
+    <button class="btn sm" id="mGuardar" style="margin-top:14px">Guardar apariencia</button>
+    <button type="button" class="linkbtn" id="mKovo">Volver a los colores de Kovo</button>
+    <div class="ok" id="mMsg"></div>
   </div>
   <div class="card owner-only" id="planCard">
     <h2 class="card-title">Mi plan</h2>
@@ -703,8 +722,8 @@
 <div id="ticket"></div>
 <script>
   // Demo con datos de ejemplo (app/?demo): carga una base en memoria antes que la app.
-  if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="js/memoria.js?v=40"><\/script><script src="js/demo.js?v=40"><\/script>');
+  if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="js/memoria.js?v=41"><\/script><script src="js/demo.js?v=41"><\/script>');
 </script>
-<script type="module" src="js/app.js?v=40"></script>
+<script type="module" src="js/app.js?v=41"></script>
 </body>
 </html>
