@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="../app/styles.css?v=35">
+<link rel="stylesheet" href="../app/styles.css?v=36">
 <style>
   main{padding-bottom:40px}
   .r-head{padding:18px 2px 6px}
@@ -23,6 +23,9 @@
   .r-horas{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
   .r-horas .chip{min-width:0;font-variant-numeric:tabular-nums}
   .r-serv .chip small{display:block;font-size:13px;opacity:.8}
+  #rCom{width:100%;font:inherit;resize:vertical}
+  .r-espera{margin-top:12px}
+  .r-espera .chip{width:100%}
   .r-ok{text-align:center;padding:28px 18px}
   .r-ok .big{font-size:44px;line-height:1}
   .r-pie{text-align:center;color:var(--mu);font-size:13px;margin-top:20px}
@@ -41,11 +44,19 @@
       <h2 class="sect">1. ¿Qué te querés hacer?</h2>
       <div class="row" id="rServ"></div>
     </div>
+    <div class="card r-serv" id="rBarbCard" hidden>
+      <h2 class="sect" id="rBarbTit">2. ¿Con quién?</h2>
+      <div class="row" id="rBarb"></div>
+    </div>
     <div class="card">
       <h2 class="sect" id="rDiaTit">1. Elegí el día</h2>
       <div class="r-dias" id="rDias"></div>
       <h2 class="sect" style="margin-top:14px" id="rHoraTit">Horarios libres</h2>
       <div class="r-horas" id="rHoras"></div>
+      <div class="note r-espera" id="rEspera" hidden>
+        <div id="rEsperaTxt">¿No hay lugar? Anotate en la lista de espera: si alguien cancela, el negocio te avisa por WhatsApp.</div>
+        <button type="button" class="chip camb" id="rEsperaBtn" style="margin-top:8px">Anotarme en la lista de espera</button>
+      </div>
     </div>
     <div class="card">
       <h2 class="sect" id="rDatTit">2. Tus datos</h2>
@@ -53,6 +64,8 @@
       <input id="rCli" maxlength="80" autocomplete="name">
       <label for="rTel">WhatsApp</label>
       <input id="rTel" type="tel" inputmode="tel" maxlength="30" autocomplete="tel" placeholder="Ej: 3329 412345">
+      <label for="rCom">¿Querés aclarar algo? <span class="opt">(opcional)</span></label>
+      <textarea id="rCom" maxlength="300" rows="2" placeholder="Ej: quiero platinado, vengo por un tinte, tengo el pelo largo"></textarea>
       <div class="cobro" style="margin-top:16px"><span class="lbl" id="rResumen">Elegí día y horario</span></div>
       <button type="button" class="btn" id="rOk">Confirmar turno</button>
       <div class="ok" id="rMsg"></div>
@@ -68,8 +81,8 @@
   <p class="r-pie">Turnos con <a href="../">Kovo</a></p>
 </main>
 <script>
-  if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="../app/js/memoria.js?v=35"><\/script><script src="../app/js/demo.js?v=35"><\/script>');
+  if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="../app/js/memoria.js?v=36"><\/script><script src="../app/js/demo.js?v=36"><\/script>');
 </script>
-<script type="module" src="turno.js?v=35"></script>
+<script type="module" src="turno.js?v=36"></script>
 </body>
 </html>

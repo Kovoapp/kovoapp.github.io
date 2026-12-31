@@ -114,6 +114,16 @@
       db.turnos.push({ id: id(), business_id: b, day: iso(dia(d)), hora, minutos, cliente, telefono: "3329 4" + String(10000 + Math.floor(azar() * 89999)), servicio, precio: precio(servicio), atiende, nota: nota || "", estado, sale_id: null, created_at: dia(2).toISOString(), created_by: user.id }));
     Object.assign(db.businesses[0], { reservas: true, reservas_slug: "demo", reservas_horario: { dias: [1, 2, 3, 4, 5, 6], desde: "09:00", hasta: "19:00", minutos: 30, lugares: 2 } });
     db.turnos[3].origen = "online";
+    db.turnos[3].nota = "Quiero platinado, mismo tono que la última vez";
+    // Los barberos, la fidelización (cada 10 visitas, un corte gratis) y alguien en la lista de espera.
+    [["Caro", "3329 455001"], ["Nico", "3329 455002"]].forEach(([nombre, telefono], i) => db.barberos.push({ id: id(), business_id: b, nombre, telefono, activo: true, position: i + 1, created_at: dia(50).toISOString() }));
+    db.businesses[0].fidelidad = { visitas: 10, premio: "Un corte gratis" };
+    const juan = db.turnos.find(t => t.cliente === "Juan Torres");
+    for (let k = 1; k <= 9; k++) db.turnos.push({ ...juan, id: id(), day: iso(dia(k * 21)), estado: "atendido", created_at: dia(k * 21).toISOString() });
+    const tomas = db.turnos.find(t => t.cliente === "Tomás Díaz"); tomas.serie = id(); tomas.avisado = true; tomas.confirmado = true;
+    [1, 2, 3].forEach(k => db.turnos.push({ ...tomas, id: id(), day: iso(dia(-21 * k)), avisado: false, confirmado: false }));
+    db.turnos.find(t => t.cliente === "Valentina López").avisado = true;
+    db.espera.push({ id: id(), business_id: b, day: iso(dia(0)), cliente: "Paula Medina", telefono: "3329 478812", nota: "Cualquier horario de la tarde", origen: "online", avisado: false, created_at: new Date().toISOString(), created_by: null });
     window.__DEMO_TAB__ = "turnos";
   }
   db.expenses.push({ id: id(), business_id: b, shop_id: local, kind: "withdrawal", day: iso(dia(0)), amount: 15000, name: "", payment: "Efectivo", created_at: new Date().toISOString() });

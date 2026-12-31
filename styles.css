@@ -257,3 +257,20 @@ textarea:focus{outline:none;border-color:var(--ac);box-shadow:0 0 0 3px var(--ac
 .note.r-link .chip{text-decoration:none;display:inline-grid;place-items:center}
 #rSemana .chip{min-width:0;flex:1 1 0;padding:10px 0}
 .pill.online{background:var(--lima);color:#1b1f3b}
+/* Peluquería: barberos, servicios, lista de espera */
+.t-barb{margin-top:8px}
+.t-barb .chip{flex:0 0 auto;min-width:0;min-height:38px;padding:6px 14px;font-size:14px}
+#tatChips .chip{flex:0 0 auto;min-width:0;min-height:40px;padding:6px 14px}
+.s-tip{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.s-tip .s-row{display:grid;grid-template-columns:1fr 120px;gap:8px;align-items:center}
+.s-tip .s-row span{font-weight:500}
+.pill.gift{background:#fff1c9;color:#8a5a00}
+.pill.serie{background:var(--bd);color:var(--mu)}
+.pill.ok{background:var(--ac2);color:var(--ac)}
+.espera{position:relative;padding:10px 12px;border:1px dashed var(--bd2);border-radius:14px;background:var(--bg)}
+.espera .t-c{font-weight:700}
+.espera .t-d{font-size:14px;color:var(--mu);margin-top:2px}
+.espera .t-x{position:absolute;top:4px;right:4px}
+.espera .t-a{display:flex;gap:6px;margin-top:8px}
+.espera .t-a .chip{flex:1 1 0;min-width:0;min-height:40px;padding:6px 4px;font-size:14px}
+.turno .t-avisar{display:inline-block;font-size:14px;margin-top:4px;padding:0;color:var(--ac)}
