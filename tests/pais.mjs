@@ -50,7 +50,7 @@ await page.fill("#sname", "Pelu Flor"); await page.fill("#sshops input", "Pocito
 await page.waitForSelector("#screen-app:not([hidden])");
 await page.click("#cfg");
 check(await page.inputValue("#cpais") === "AR", "un negocio nuevo (celular con hora de Argentina) queda en Argentina");
-await page.check("#cturnos");
+await page.selectOption("#crubro", "peluqueria");
 await page.fill("#pn", "Corte"); await page.fill("#pp", "600"); await page.click("#padd");
 await page.waitForFunction(() => document.getElementById("pm2").textContent.includes("agregado"));
 await page.click("#cfgBack");

@@ -182,6 +182,20 @@ $$("[data-logout]").forEach(b => b.onclick = async () => {
 // ---------------------------------------------------------------
 // Alta del negocio
 // ---------------------------------------------------------------
+// Rubro: un negocio es "peluqueria" (con agenda de turnos) o "comercio". Se guarda en businesses.turnos.
+const esPelu = () => !!(biz && biz.turnos);
+const pideRubroPelu = /[?&]registro=peluqueria\b/.test(location.search);
+let sRubro = pideRubroPelu ? "peluqueria" : store.get("rubro", "comercio");
+if (pideRubroPelu) store.set("rubro", "peluqueria");
+function pintaSRubro() {
+  const p = sRubro === "peluqueria";
+  $$("#srubro button").forEach(b => { const on = b.dataset.r === sRubro; b.classList.toggle("on", on); b.setAttribute("aria-checked", on) });
+  $("srubroTxt").textContent = p ? "Peluquerías, barberías y estética: agenda de turnos, turnos online y la caja." : "Kiosco, almacén, dietética, verdulería, carnicería y otros negocios que venden productos.";
+  $("sname").placeholder = p ? "Ej: Peluquería Sofi" : "Ej: Dietética La Cumbre";
+  $("swholeRow").hidden = p; if (p) $("swhole").checked = false;
+}
+$$("#srubro button").forEach(b => b.onclick = () => { sRubro = b.dataset.r; store.set("rubro", sRubro); pintaSRubro() });
+pintaSRubro();
 const DEFAULT_PAYS = ["Efectivo", "Transferencia", "QR", "Posnet", "Mercado Pago", "Cuenta DNI"];
 let sPays = ["Efectivo", "Transferencia", "QR", "Posnet"], sPayAll = [...DEFAULT_PAYS];
 function shopInput(v = "") {
@@ -222,7 +236,11 @@ $("newForm").onsubmit = async e => {
   $("screate").disabled = false;
   if (error) return say("smsg", errMsg(error), true);
   // El país sale de la hora del celular; se cambia después en Ajustes. Si la base es vieja, queda Argentina.
-  const pais = paisDelCelu(); if (pais !== "AR") await sb.from("businesses").update({ pais }).eq("id", data);
+  const pais = paisDelCelu(), pelu = sRubro === "peluqueria";
+  if (pais !== "AR" || pelu) {
+    const r = await sb.from("businesses").update(pelu ? (pais !== "AR" ? { pais, turnos: true } : { turnos: true }) : { pais }).eq("id", data);
+    if (r.error && pelu) await sb.from("businesses").update({ turnos: true }).eq("id", data);
+  }
   store.set("biz", data); await enter();
 };
 $("joinForm").onsubmit = async e => {
@@ -453,7 +471,9 @@ function startApp() {
   // Los cajeros solo ven pestañas si el negocio usa turnos (Vender y Turnos).
   $("tabTurnos").hidden = !biz.turnos;
   $("tabs").hidden = !isMgr() && !biz.turnos;
+  pintaRubro();
   if (tab === "turnos" && !biz.turnos) goTab("venta");
+  else if (!started && biz.turnos && !window.__DEMO_TAB__) goTab("turnos");
   else if (tab === "turnos") cargarTurnos();
   $$(".owner-only").forEach(e => e.hidden = role !== "owner");
   pintaPlan(); pintaVista(); cargarAlertas(); subirPendientes();
@@ -1620,7 +1640,7 @@ async function leerImport(file) {
   const box = $("pimpRes"); box.textContent = "Leyendo " + file.name + "…"; importar = null;
   let res;
   try {
-    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=34");
+    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=35");
     res = armarProductos(await leerPlanilla(file));
   } catch (e) {
     box.innerHTML = ""; const d = document.createElement("div"); d.className = "imp-err";
@@ -1752,6 +1772,16 @@ async function codigoNuevo(code) {
 // Navegación y eventos
 // ---------------------------------------------------------------
 let tab = "venta", channel = null;
+// Cada rubro ve lo suyo: la peluquería arranca en Turnos, "Vender" pasa a "Cobrar" y no ve el fiado
+// (salvo que ya lo use); el comercio no ve la agenda de turnos.
+function pintaRubro() {
+  const p = esPelu(), tv = $("tabVenta"), tt = $("tabTurnos");
+  tv.lastChild.textContent = p ? "Cobrar" : "Vender";
+  if (p) tt.parentNode.insertBefore(tt, tv); else tv.parentNode.insertBefore(tv, tt);
+  $("turnosCfg").hidden = !p || !isMgr();
+  $("fiadoCfg").hidden = (p && !biz.fiado) || !isMgr();
+  $("crubro").value = p ? "peluqueria" : "comercio";
+}
 function refresh() {
   if (tab === "resumen") cargarResumen();
   else if (tab === "prov") cargarProv();
@@ -1891,6 +1921,12 @@ function wireOnce() {
     const { error } = await sb.from("businesses").update({ fiado: on }).eq("id", biz.id);
     if (error) { $("cfiado").checked = !on; return aviso(errMsg(error)) }
     toast(on ? "Fiado activado: ya aparece como medio de pago" : "Fiado desactivado"); reloadRefs();
+  };
+  $("crubro").onchange = async () => {
+    const p = $("crubro").value === "peluqueria";
+    const { error } = await sb.from("businesses").update({ turnos: p }).eq("id", biz.id);
+    if (error) { $("crubro").value = p ? "comercio" : "peluqueria"; return aviso(errMsg(error)) }
+    toast(p ? "Listo: Kovo quedó armado para peluquería, con la pestaña Turnos" : "Listo: Kovo quedó armado para comercio"); reloadRefs();
   };
   $("cturnos").onchange = async () => {
     const on = $("cturnos").checked;

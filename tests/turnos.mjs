@@ -42,7 +42,7 @@ check(await page.isHidden("#tabTurnos"), "sin activarlos, no aparece la pestaña
 await page.click("#cfg");
 await page.fill("#pn", "Corte de dama"); await page.fill("#pp", "12000"); await page.click("#padd");
 await page.waitForFunction(() => document.getElementById("pm2").textContent.includes("agregado"));
-await page.check("#cturnos");
+await page.selectOption("#crubro", "peluqueria");
 await page.waitForSelector("#tabTurnos:not([hidden])", { state: "attached" });
 check(true, "al activarlos en Ajustes aparece la pestaña Turnos");
 await page.click("#cfgBack");
@@ -135,7 +135,7 @@ await page.click("#tPrev");
 check((await turnos()).length === 1 && (await page.textContent("#tRes")).includes("(hoy)"), "Día anterior vuelve a hoy");
 
 // Al desactivarlos, desaparece la pestaña y vuelve a Vender
-await page.click("#cfg"); await page.uncheck("#cturnos");
+await page.click("#cfg"); await page.selectOption("#crubro", "comercio");
 await page.waitForSelector("#tabTurnos[hidden]", { state: "attached" });
 await page.click("#cfgBack");
 check(await page.isVisible("#venta") && await page.isHidden("#turnos"), "al desactivarlos se va la pestaña y queda Vender");

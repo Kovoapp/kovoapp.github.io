@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=34">
+<link rel="stylesheet" href="styles.css?v=35">
 </head>
 <body>
 
@@ -57,6 +57,12 @@
         <button type="button" id="setJoin">Me invitaron</button>
       </div>
       <form id="newForm" novalidate>
+        <label>¿Qué tipo de negocio es?</label>
+        <div class="seg" id="srubro" role="radiogroup" style="margin-top:4px">
+          <button type="button" data-r="comercio" class="on" role="radio" aria-checked="true">Comercio</button>
+          <button type="button" data-r="peluqueria" role="radio" aria-checked="false">Peluquería o barbería</button>
+        </div>
+        <div class="mu" id="srubroTxt">Kiosco, almacén, dietética, verdulería, carnicería y otros negocios que venden productos.</div>
         <label for="sname">Nombre del negocio</label>
         <input id="sname" placeholder="Ej: Dietética La Cumbre" autocomplete="organization">
         <label for="sowner">Tu nombre</label>
@@ -65,7 +71,7 @@
         <div class="mu">Cada local tiene su propia caja.</div>
         <div id="sshops" class="list-edit"></div>
         <button type="button" class="linkbtn" id="saddShop">+ Agregar otro local</button>
-        <label class="row" style="align-items:center;gap:10px;font-weight:500;flex-wrap:nowrap">
+        <label class="row" id="swholeRow" style="align-items:center;gap:10px;font-weight:500;flex-wrap:nowrap">
           <input id="swhole" type="checkbox" style="width:22px;min-height:22px;flex:0 0 auto"> También vendo por mayor
         </label>
         <label>Medios de pago que aceptás</label>
@@ -163,7 +169,9 @@
     <input id="cbiz" autocomplete="off">
     <label for="cpais">País</label>
     <select id="cpais"><option value="AR">Argentina</option><option value="UY">Uruguay</option><option value="ES">España</option></select>
-    <p class="mu" style="margin-top:6px">Define la hora de los turnos online, el código de WhatsApp de tus clientes y la moneda (en España, euros).</p>
+    <label for="crubro">Tipo de negocio</label>
+    <select id="crubro"><option value="comercio">Comercio</option><option value="peluqueria">Peluquería, barbería o estética</option></select>
+    <p class="mu" style="margin-top:6px">El tipo define qué ves: una peluquería tiene la agenda de turnos y los turnos online; un comercio, el fiado y la venta por mayor. El país define la hora de los turnos online, el código de WhatsApp de tus clientes y la moneda (en España, euros).</p>
     <button class="btn sm" id="cbizSave">Guardar</button>
   </div>
   <div class="card owner-only" id="planCard">
@@ -201,7 +209,7 @@
     <div id="cpays" class="list-edit"></div>
     <div class="row" style="flex-wrap:nowrap;margin-top:10px"><input id="cpayNew" placeholder="Nuevo medio de pago" autocomplete="off"><button type="button" id="cpayAdd" class="chip camb">+ Agregar</button></div>
   </div>
-  <div class="card mgr">
+  <div class="card mgr" id="fiadoCfg">
     <h2 class="card-title">Fiado</h2>
     <div class="mu">Para anotar lo que un cliente se lleva y te paga después. Suma <b>Fiado</b> a los medios de pago y, en Vender, una lista de quién te debe cuánto.</div>
     <label class="row" style="align-items:center;gap:10px;font-weight:500;flex-wrap:nowrap">
@@ -215,10 +223,10 @@
       <input id="cnotas" type="checkbox" style="width:22px;min-height:22px;flex:0 0 auto"> Usar el anotador en este negocio
     </label>
   </div>
-  <div class="card mgr">
+  <div class="card mgr" id="turnosCfg">
     <h2 class="card-title">Turnos</h2>
-    <div class="mu">Para peluquerías, barberías, estética y cualquier negocio que trabaje con turnos. Suma la pestaña <b>Turnos</b>: la agenda del día, el recordatorio por WhatsApp y el cobro del turno en la caja.</div>
-    <label class="row" style="align-items:center;gap:10px;font-weight:500;flex-wrap:nowrap">
+    <div class="mu">La pestaña <b>Turnos</b> tiene la agenda del día, el recordatorio por WhatsApp y el cobro del turno en la caja. Acá configurás el link para que tus clientes saquen turno solos.</div>
+    <label class="row" hidden style="align-items:center;gap:10px;font-weight:500;flex-wrap:nowrap">
       <input id="cturnos" type="checkbox" style="width:22px;min-height:22px;flex:0 0 auto"> Usar turnos en este negocio
     </label>
     <div id="resWrap" hidden>
@@ -326,7 +334,7 @@
 </div>
 
 <nav id="tabs" class="tabs" aria-label="Secciones">
-  <button class="tab on" data-t="venta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>Vender</button>
+  <button class="tab on" data-t="venta" id="tabVenta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>Vender</button>
   <button class="tab" data-t="turnos" id="tabTurnos" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M12 14v3l2 1"/></svg>Turnos</button>
   <button class="tab mgr" data-t="apertura"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg>Caja inicial</button>
   <button class="tab mgr" data-t="prov"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62L18.3 9.38a1 1 0 0 0-.78-.38H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>Pagos</button>
@@ -565,8 +573,8 @@
 <div id="ticket"></div>
 <script>
   // Demo con datos de ejemplo (app/?demo): carga una base en memoria antes que la app.
-  if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="js/memoria.js?v=34"><\/script><script src="js/demo.js?v=34"><\/script>');
+  if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="js/memoria.js?v=35"><\/script><script src="js/demo.js?v=35"><\/script>');
 </script>
-<script type="module" src="js/app.js?v=34"></script>
+<script type="module" src="js/app.js?v=35"></script>
 </body>
 </html>
