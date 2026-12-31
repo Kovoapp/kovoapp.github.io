@@ -62,6 +62,8 @@ jobs:
         run: node tests/pais.mjs
       - name: Probar comercio o peluquería
         run: node tests/rubro.mjs
+      - name: Probar la apariencia propia
+        run: node tests/apariencia.mjs
       - name: Probar la página de pago de España
         run: node tests/pagar.mjs
       - name: Probar lo de peluquería
