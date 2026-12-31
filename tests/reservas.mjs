@@ -38,7 +38,7 @@ await page.fill("#sname", "Peluquería Sol"); await page.fill("#sshops input", "
 await page.waitForSelector("#screen-app:not([hidden])");
 await page.click("#cfg");
 check(await page.isHidden("#resWrap"), "sin turnos, no aparece lo de turnos online");
-await page.check("#cturnos");
+await page.selectOption("#crubro", "peluqueria");
 await page.waitForSelector("#resWrap:not([hidden])");
 check(await page.inputValue("#rSlug") === "peluqueria-sol", "el link se arma solo con el nombre del negocio");
 check(await page.$$eval("#rSemana .chip.on", l => l.map(b => b.textContent).join(",")) === "Lun,Mar,Mié,Jue,Vie,Sáb", "arranca de lunes a sábado");
@@ -63,10 +63,10 @@ const serv = await cli.$$eval("#rServ .chip", l => l.map(b => b.textContent));
 check(serv.some(s => s.startsWith("Corte de dama") && s.includes("$12.000")) && !serv.some(s => s.startsWith("Shampoo")), "ofrece los servicios con precio, sin los productos con stock");
 check(!(await cli.$$eval("#rDias .chip", l => l.map(b => b.textContent))).some(d => /^dom/i.test(d)), "no ofrece los días que no atiende");
 // Llenamos los dos lugares de las 10:00 de un día que no es hoy, para ver que ese horario no se ofrece
-const dm = (await cli.$$eval("#rDias .chip", l => l[1].textContent)).match(/\d+\/\d+/)[0];
 const dia = await cli.evaluate(() => { const d = [...document.querySelectorAll("#rDias .chip")][1].textContent.match(/(\d+)\/(\d+)/); const db = window.__SB__.__db; const t = new Date(); for (let i = 0; i < 70; i++, t.setDate(t.getDate() + 1)) if (t.getDate() == d[1] && t.getMonth() + 1 == d[2]) break; const s = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0"); db.turnos = db.turnos.filter(x => x.day !== s); ["Uno", "Dos"].forEach(c => db.turnos.push({ id: crypto.randomUUID(), business_id: db.businesses[0].id, day: s, hora: "10:00", minutos: 30, cliente: c, estado: "pendiente" })); return s });
-await cli.click(`#rDias .chip:has-text("${dm}")`);
-await cli.waitForFunction(dm => document.querySelector("#rDias .chip.on").textContent.includes(dm) && document.querySelector("#rHoras .chip"), dm);
+// Por posición y no por texto: "1/1" también está dentro de "31/12"
+await cli.click("#rDias .chip >> nth=1");
+await cli.waitForFunction(() => document.querySelectorAll("#rDias .chip")[1].classList.contains("on") && document.querySelector("#rHoras .chip"));
 await cli.waitForSelector("#rHoras .chip");
 const horas = await cli.$$eval("#rHoras .chip", l => l.map(b => b.textContent));
 check(horas[0] === "09:00" && horas.includes("09:30") && !horas.includes("10:00") && horas.includes("10:30") && horas[horas.length - 1] === "18:30", "muestra los horarios libres de 30 en 30 y saca los que están llenos");

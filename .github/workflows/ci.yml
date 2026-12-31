@@ -60,5 +60,7 @@ jobs:
         run: node tests/reservas.mjs
       - name: Probar el país del negocio
         run: node tests/pais.mjs
+      - name: Probar comercio o peluquería
+        run: node tests/rubro.mjs
       - name: Probar la página de pago de España
         run: node tests/pagar.mjs
