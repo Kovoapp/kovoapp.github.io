@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=36">
+<link rel="stylesheet" href="styles.css?v=37">
 </head>
 <body>
 
@@ -241,8 +241,10 @@
       <div class="ok" id="bMsg"></div>
 
       <h3 class="sect" style="margin-top:20px">Servicios</h3>
-      <div class="mu">Los servicios típicos, listos para cargar: ponele el precio a los que hacés y tocá Agregar. Después los cambiás en Productos.</div>
+      <div class="mu">Los servicios típicos, listos para cargar: ponele el precio a los que hacés y tocá Agregar. Si hacés otro, escribilo abajo. Después los cambiás en Productos.</div>
       <div id="sTip" class="s-tip"></div>
+      <label style="margin-top:12px">Otro servicio <span class="opt">(el tuyo, con el nombre que quieras)</span></label>
+      <div class="s-tip"><div class="s-row"><input id="sOtroNom" maxlength="80" autocomplete="off" placeholder="Ej: Diseño de barba" aria-label="Nombre del servicio"><input id="sOtroPre" type="number" inputmode="decimal" min="0" placeholder="Precio" aria-label="Precio del servicio"></div></div>
       <button type="button" class="btn sm" id="sTipAdd">Agregar servicios</button>
       <div class="ok" id="sTipMsg"></div>
 
@@ -624,8 +626,8 @@
 <div id="ticket"></div>
 <script>
   // Demo con datos de ejemplo (app/?demo): carga una base en memoria antes que la app.
-  if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="js/memoria.js?v=36"><\/script><script src="js/demo.js?v=36"><\/script>');
+  if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="js/memoria.js?v=37"><\/script><script src="js/demo.js?v=37"><\/script>');
 </script>
-<script type="module" src="js/app.js?v=36"></script>
+<script type="module" src="js/app.js?v=37"></script>
 </body>
 </html>

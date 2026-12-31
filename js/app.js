@@ -1046,7 +1046,6 @@ function pintaPelu() {
   // Los servicios típicos que todavía no están en Productos.
   const tiene = new Set(catalog.map(p => p.name.trim().toLowerCase())), faltan = TIPICOS.filter(n => !tiene.has(n.toLowerCase()));
   const st = $("sTip"); st.innerHTML = "";
-  $("sTipAdd").hidden = !faltan.length;
   if (!faltan.length) st.innerHTML = '<div class="mu">Ya tenés todos los servicios típicos cargados.</div>';
   faltan.forEach(n => {
     const r = document.createElement("div"); r.className = "s-row";
@@ -1075,11 +1074,19 @@ function wirePelu() {
   };
   $("sTipAdd").onclick = async () => {
     const filas = [...$("sTip").querySelectorAll("input")].map(i => ({ name: i.dataset.nombre, price: parseFloat(i.value) })).filter(x => x.price > 0);
-    if (!filas.length) return say("sTipMsg", "Poné el precio de al menos un servicio.", true);
+    // El servicio propio: con nombre, necesita precio; y no puede repetir uno que ya está.
+    const otro = $("sOtroNom").value.trim(), otroP = parseFloat($("sOtroPre").value);
+    if (otro) {
+      if (!(otroP > 0)) { $("sOtroPre").focus(); return say("sTipMsg", "Poné el precio de " + otro + ".", true) }
+      if (catalog.some(p => p.name.trim().toLowerCase() === otro.toLowerCase()) || filas.some(x => x.name.toLowerCase() === otro.toLowerCase())) return say("sTipMsg", "Ya tenés un servicio que se llama " + otro + ".", true);
+      filas.push({ name: otro, price: otroP });
+    }
+    if (!filas.length) return say("sTipMsg", "Poné el precio de al menos un servicio, o escribí el tuyo.", true);
     $("sTipAdd").disabled = true;
     const { error } = await sb.from("products").insert(filas.map(x => ({ business_id: biz.id, name: x.name, price: x.price, unit: "u", code: "", stock: null })));
     $("sTipAdd").disabled = false;
     if (error) return say("sTipMsg", errMsg(error), true);
+    $("sOtroNom").value = ""; $("sOtroPre").value = "";
     say("sTipMsg", "✓ " + plural(filas.length, "servicio") + " agregado" + (filas.length === 1 ? "" : "s")); reloadRefs();
   };
   $("fGuardar").onclick = async () => {
@@ -1866,7 +1873,7 @@ async function leerImport(file) {
   const box = $("pimpRes"); box.textContent = "Leyendo " + file.name + "…"; importar = null;
   let res;
   try {
-    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=36");
+    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=37");
     res = armarProductos(await leerPlanilla(file));
   } catch (e) {
     box.innerHTML = ""; const d = document.createElement("div"); d.className = "imp-err";
