@@ -64,6 +64,14 @@ select pg_temp.falla($$select public.reservar_turno('barberia-sur', pg_temp.dia(
 select pg_temp.falla($$select public.reservar_turno('barberia-sur', pg_temp.dia(), '10:30', '', 'Caro', '3329000003', 'Inventado', '')$$, 'reserva_barbero', 'solo los barberos del negocio');
 select pg_temp.check((select count(*) from public.reservas_ocupado('barberia-sur', pg_temp.dia()) where atiende = 'Juan') = 1, 'los horarios ocupados dicen con quién');
 select pg_temp.check(public.reservar_turno('barberia-sur', pg_temp.dia(), '10:30', '', 'Vieja', '3329000009') is not null, 'la página vieja (sin barbero) sigue andando');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000ba01');
+insert into products (business_id, name, price) values (:'b_id', 'Barba', 5000);
+reset role;
+select pg_temp.as_anon();
+select public.reservar_turno('barberia-sur', pg_temp.dia(), '11:00', 'Corte + Barba', 'Varios', '3329000010', '', '') as t3 \gset
+select pg_temp.falla($$select public.reservar_turno('barberia-sur', pg_temp.dia(), '11:30', 'Corte + Inventado', 'X', '3329000011', '', '')$$, 'reserva_servicio', 'con varios servicios, todos tienen que existir');
+select pg_temp.check((public.reservas_info('barberia-sur')->>'varios')::boolean, 'el link sabe que se pueden elegir varios');
 -- Lista de espera
 select public.anotar_espera('barberia-sur', pg_temp.dia(), 'Dani', '3329 000004', 'Cualquier hora') as e1 \gset
 select pg_temp.falla($$select public.anotar_espera('barberia-sur', pg_temp.dia(), 'Dani', '(3329) 000004', '')$$, 'espera_ya', 'no se anota dos veces el mismo WhatsApp');
@@ -76,6 +84,7 @@ reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000ba01');
 select pg_temp.check((select atiende = 'Pedro' and nota = 'Quiero platinado' and origen = 'online' from turnos where id = :'t1'), 'el turno llega con el barbero y el comentario');
 select pg_temp.check((select atiende from turnos where id = :'t2') = 'Juan', '"Cualquiera" toma el primer barbero libre');
+select pg_temp.check((select servicio = 'Corte + Barba' and precio = 13000 from turnos where id = :'t3'), 'con varios servicios, el precio es la suma');
 select pg_temp.check((select origen = 'online' and cliente = 'Dani' and nota = 'Cualquier hora' from espera where id = :'e1'), 'el negocio ve al anotado en la lista de espera');
 update espera set avisado = true where id = :'e1';
 select pg_temp.falla(format($$update espera set cliente = 'Otro' where id = %L$$, :'e1'), 'permission denied', 'de la lista de espera solo se marca si se avisó');

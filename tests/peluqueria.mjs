@@ -84,7 +84,9 @@ check(await page.isVisible("#tatChips") && await page.isHidden("#tatiende"), "co
 check((await page.$$eval("#tatChips .chip", l => l.map(b => b.textContent))).join(",") === "Sin asignar,Juan,Pedro", "Sin asignar, Juan y Pedro");
 await abre(page);
 await page.fill("#thora", "10:00"); await page.fill("#tcli", "Ana"); await page.fill("#ttel", "3329 222222");
-await page.fill("#tserv", "Corte de pelo"); await page.dispatchEvent("#tserv", "change");
+check((await page.$$eval("#tservChips .chip", l => l.map(b => b.textContent))).join(",") === "Barba,Corte de pelo,Diseño de barba", "los servicios aparecen como botones");
+await page.click('#tservChips .chip:text-is("Corte de pelo")'); await page.click('#tservChips .chip:text-is("Barba")');
+check(await page.inputValue("#tserv") === "Corte de pelo + Barba" && await page.inputValue("#tprecio") === "13000" && (await page.textContent("#tservTot")).includes("2 servicios · total $13.000"), "se eligen varios servicios y suma el total");
 await page.click('#tatChips .chip:text-is("Juan")');
 await page.fill("#tnota", "Platinado");
 await page.selectOption("#trep", "3");
@@ -102,7 +104,7 @@ const dif = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5);
 check(serie.length === 4 && new Set(serie.map(x => x.split("|")[1])).size === 1 && serie[0].split("|")[1] !== "null" && dif(dias[0], dias[1]) === 21 && dif(dias[0], dias[3]) === 63, "anota 4 turnos cada 3 semanas, de la misma serie");
 await page.waitForFunction(() => document.querySelectorAll("#tLista .turno").length === 1);
 let t = await page.textContent("#tLista .turno");
-check(t.includes("Se repite") && t.includes("con Juan") && t.includes("Platinado"), "en la agenda dice que se repite, con quién y el comentario");
+check(t.includes("Se repite") && t.includes("con Juan") && t.includes("Platinado") && t.includes("Corte de pelo + Barba") && t.includes("$13.000"), "en la agenda dice que se repite, con quién, los servicios y el comentario");
 
 // Recordatorio: pide confirmar, queda marcado y se anota que confirmó
 await abre(page);
@@ -154,6 +156,10 @@ await page.click("#tNuevo"); await page.fill("#thora", "15:00"); await page.fill
 await page.waitForFunction(() => document.getElementById("tLista").textContent.includes("Carolina"));
 await page.waitForFunction(() => document.getElementById("tLista").textContent.includes("🎁"));
 check((await page.textContent('#tLista .turno:has-text("Carolina")')).includes("🎁 Al cobrar, visita 3: Corte gratis"), "reconoce al cliente por su WhatsApp, cuenta solo los turnos cobrados y avisa que le toca el regalo");
+check((await page.textContent("#tRegalo")).includes("Hoy le toca corte gratis a Carolina (15:00)"), "arriba de la agenda recuerda a quién le toca el corte gratis hoy");
+await abre(page);
+await page.click('#tLista .turno:has-text("Carolina") .chip:text-is("Recordar")');
+check((await abierto(page))[0].includes("te toca corte gratis"), "el recordatorio por WhatsApp le avisa que le toca el corte gratis");
 await page.click('#tLista .turno:has-text("Carolina") .chip:text-is("Cobrar")');
 check((await page.textContent("#tCobroTxt")).includes("Le toca: Corte gratis"), "al cobrar, recuerda el regalo");
 await page.click("#tCobroNo");
@@ -183,7 +189,9 @@ check((await cli.$$eval("#rHoras .chip", l => l.map(b => b.textContent))).includ
 await cli.click('#rBarb .chip:text-is("Caro")');
 check(!(await cli.$$eval("#rHoras .chip", l => l.map(b => b.textContent))).includes("10:00"), "con Caro, las 10 no se ofrecen");
 await cli.click('#rBarb .chip:text-is("Nico")');
-await cli.click('#rServ .chip:has-text("Barba")'); await cli.click('#rHoras .chip:text-is("10:00")');
+check(await cli.isVisible("#rServAyuda"), "el link avisa que se puede elegir más de un servicio");
+await cli.click('#rServ .chip:has-text("Corte de caballero")'); await cli.click('#rServ .chip:has-text("Barba")');
+check((await cli.textContent("#rServTot")) === "2 servicios · total $13.000", "con dos servicios muestra el total"); await cli.click('#rHoras .chip:text-is("10:00")');
 await cli.fill("#rCli", "Lean Paz"); await cli.fill("#rTel", "3329 555555"); await cli.fill("#rCom", "Quiero platinado");
 check((await cli.textContent("#rResumen")).includes("con Nico"), "el resumen dice con quién");
 if (shots) await cli.screenshot({ path: `${shots}/pelu-online.png`, fullPage: true });
@@ -191,7 +199,7 @@ await cli.click("#rOk");
 await cli.waitForSelector("#rListo:not([hidden])");
 check((await cli.textContent("#rListoTxt")).includes("con Nico"), "confirma el turno con el barbero");
 const tl = await cli.evaluate(d => window.__SB__.__db.turnos.find(x => x.cliente === "Lean Paz" && x.day === d), dia);
-check(tl && tl.atiende === "Nico" && tl.nota === "Quiero platinado" && tl.origen === "online", "el turno llega con el barbero y el comentario");
+check(tl && tl.atiende === "Nico" && tl.nota === "Quiero platinado" && tl.origen === "online" && tl.servicio === "Corte de caballero + Barba" && tl.precio === 13000, "el turno llega con el barbero, los servicios, el total y el comentario");
 // Lleno: aparece la lista de espera
 await cli.evaluate(d => { const db = window.__SB__.__db, b = db.businesses[0].id; for (let m = 9 * 60; m < 19 * 60; m += 30) ["Caro", "Nico"].forEach(a => db.turnos.push({ id: crypto.randomUUID(), business_id: b, day: d, hora: String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"), minutos: 30, cliente: "X", atiende: a, estado: "pendiente" })) }, dia);
 await cli.click("#rOtro");

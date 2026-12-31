@@ -1,4 +1,4 @@
-// Página pública de turnos online: el cliente elige servicio, día y hora libre, y deja su nombre y WhatsApp.
+// Página pública de turnos online: el cliente elige uno o varios servicios, día y hora libre, y deja su nombre y WhatsApp.
 // No tiene cuenta: todo pasa por las funciones de supabase/reservas.sql, que revisan cada pedido.
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../app/js/config.js";
 
@@ -25,8 +25,10 @@ const ERR = {
 const errTxt = e => { const m = String((e && e.message) || e || ""); const k = Object.keys(ERR).find(k => m.includes(k)); return k ? ERR[k] : /fetch|network|load failed/i.test(m) ? "Sin conexión. Revisá internet y probá de nuevo." : "Algo salió mal. Probá de nuevo en un momento." };
 
 const slug = new URLSearchParams(location.search).get("n") || (window.__DEMO__ ? "demo" : "");
-let sb, info, servicio = null, barbero = "", dia = null, hora = null, pide = 0, ocup = [];
+let sb, info, servs = [], barbero = "", dia = null, hora = null, pide = 0, ocup = [];
 // Con la base actualizada (peluqueria.sql) llegan los barberos y se puede dejar un comentario o anotarse en espera.
+const servicio = () => servs.join(" + ");
+const total = () => servs.reduce((a, n) => a + Number((info.servicios.find(s => s.nombre === n) || {}).precio || 0), 0);
 const nuevo = () => !!info && Array.isArray(info.barberos);
 const barbs = () => (info && info.barberos) || [];
 
@@ -37,7 +39,13 @@ function chip(txt, on, fn, sub) {
 }
 function pintaServicios() {
   const box = $("rServ"); box.innerHTML = "";
-  info.servicios.forEach(s => box.appendChild(chip(s.nombre, servicio === s.nombre, () => { servicio = s.nombre; pintaServicios(); resumen() }, fmt(s.precio))));
+  // Con la base actualizada se pueden sumar varios (corte + barba); si no, uno solo.
+  info.servicios.forEach(s => box.appendChild(chip(s.nombre, servs.includes(s.nombre), () => {
+    servs = servs.includes(s.nombre) ? servs.filter(x => x !== s.nombre) : info.varios ? [...servs, s.nombre].slice(-6) : [s.nombre];
+    pintaServicios(); resumen();
+  }, fmt(s.precio))));
+  const t = $("rServTot"); t.hidden = !(info.varios && servs.length);
+  t.textContent = servs.length > 1 ? servs.length + " servicios · total " + fmt(total()) : "Total " + fmt(total());
 }
 function pintaBarberos() {
   const box = $("rBarb"); box.innerHTML = "";
@@ -83,24 +91,24 @@ function pintaHoras() {
 }
 function cargarHorasPinta() { [...$("rHoras").children].forEach(b => { const on = b.textContent === hora; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)) }) }
 function resumen() {
-  $("rResumen").textContent = dia && hora ? largo(dia).replace(/^./, c => c.toUpperCase()) + " a las " + hora + (servicio ? " · " + servicio : "") + (barbero ? " · con " + barbero : "") : "Elegí día y horario";
+  $("rResumen").textContent = dia && hora ? largo(dia).replace(/^./, c => c.toUpperCase()) + " a las " + hora + (servs.length ? " · " + servicio() + " · " + fmt(total()) : "") + (barbero ? " · con " + barbero : "") : "Elegí día y horario";
 }
 async function confirmar() {
   const cliente = $("rCli").value.trim(), tel = $("rTel").value.trim(), msg = $("rMsg");
   const di = t => { msg.classList.add("err"); msg.textContent = t };
-  if (info.servicios.length && !servicio) return di("Elegí qué te querés hacer.");
+  if (info.servicios.length && !servs.length) return di("Elegí qué te querés hacer.");
   if (!dia || !hora) return di("Elegí el día y el horario.");
   if (!cliente) { $("rCli").focus(); return di(ERR.reserva_sin_nombre) }
   if (tel.replace(/\D/g, "").length < 8) { $("rTel").focus(); return di(ERR.reserva_sin_telefono) }
   $("rOk").disabled = true; msg.textContent = "";
-  const args = { p_slug: slug, p_day: dia, p_hora: hora, p_servicio: servicio || "", p_cliente: cliente, p_telefono: tel };
+  const args = { p_slug: slug, p_day: dia, p_hora: hora, p_servicio: servicio(), p_cliente: cliente, p_telefono: tel };
   if (nuevo()) Object.assign(args, { p_barbero: barbero, p_comentario: $("rCom").value.trim() });
   const { error } = await sb.rpc("reservar_turno", args);
   $("rOk").disabled = false;
   if (error) { di(errTxt(error)); if (/ocupado|horario/.test(error.message || "")) { hora = null; cargarHoras() } return }
   $("rForm").hidden = true; $("rListo").hidden = false;
   $("rListoTit").textContent = "¡Listo, " + cliente.split(" ")[0] + "!";
-  $("rListoTxt").textContent = "Tu turno en " + info.nombre + " es el " + largo(dia) + " a las " + hora + (servicio ? ", para " + servicio : "") + (barbero ? ", con " + barbero : "") + ".";
+  $("rListoTxt").textContent = "Tu turno en " + info.nombre + " es el " + largo(dia) + " a las " + hora + (servs.length ? ", para " + servicio() + " (" + fmt(total()) + ")" : "") + (barbero ? ", con " + barbero : "") + ".";
   $("rCom").value = "";
   window.scrollTo({ top: 0 });
 }
@@ -116,7 +124,7 @@ async function anotarEspera() {
     $(!cliente ? "rCli" : "rTel").focus(); return di(!cliente ? ERR.reserva_sin_nombre : ERR.reserva_sin_telefono);
   }
   $("rEsperaBtn").disabled = true; msg.textContent = "";
-  const nota = [barbero && "Con " + barbero, servicio, $("rCom").value.trim()].filter(Boolean).join(" · ");
+  const nota = [barbero && "Con " + barbero, servicio(), $("rCom").value.trim()].filter(Boolean).join(" · ");
   const { error } = await sb.rpc("anotar_espera", { p_slug: slug, p_day: dia, p_cliente: cliente, p_telefono: tel, p_nota: nota });
   $("rEsperaBtn").disabled = false;
   if (error) return di(errTxt(error));
@@ -144,6 +152,7 @@ async function boot() {
   $("rDiaTit").textContent = ++paso + ". Elegí el día y la hora";
   $("rDatTit").textContent = ++paso + ". Tus datos";
   document.querySelector("label[for=rCom]").hidden = $("rCom").hidden = !nuevo();
+  $("rServAyuda").hidden = !info.varios;
   pintaBarberos();
   $("rHoraTit").textContent = "Horarios libres";
   pintaServicios();

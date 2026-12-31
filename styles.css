@@ -293,3 +293,6 @@ textarea:focus{outline:none;border-color:var(--ac);box-shadow:0 0 0 3px var(--ac
 .ti-prods small{color:var(--mu);margin-left:auto;white-space:nowrap}
 .turno .t-a{flex-wrap:wrap}
 .turno .t-a .chip{flex:1 1 22%}
+.t-serv{margin-bottom:8px}
+.t-serv .chip{flex:0 0 auto;min-width:0;min-height:38px;padding:6px 12px;font-size:14px}
+.note.t-regalo{background:#fff1c9;color:#6b4600;margin:8px 0 0}

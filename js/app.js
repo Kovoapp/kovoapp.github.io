@@ -769,6 +769,10 @@ function pintaTurnos(err) {
   const prev = vivos.reduce((a, t) => a + num(t.precio), 0);
   $("tRes").textContent = err || diaLargo(dia) + (dia === hoy() ? " (hoy)" : "") + (tFiltro ? " · " + tFiltro : "") + (lista.length ? " · " + plural(vivos.length, "turno") + (at.length ? " · " + at.length + (at.length === 1 ? " atendido" : " atendidos") : "") + (prev ? " · previsto " + fmt(prev) : "") : "");
   $("tRes").classList.toggle("err", !!err);
+  // El día del corte gratis, arriba de la agenda: a quién le toca el regalo.
+  const regalos = fide() && visitas ? lista.filter(t => t.estado === "pendiente" && tocaPremio(t)) : [];
+  $("tRegalo").hidden = !regalos.length;
+  if (regalos.length) $("tRegalo").textContent = "🎁 " + (dia === hoy() ? "Hoy" : "Este día") + " le toca " + (fide().premio || "el regalo").replace(/^./, c => c.toLowerCase()) + " a " + regalos.map(t => t.cliente + " (" + t.hora + ")").join(", ") + ". No te olvides al cobrar.";
   if (!lista.length && !err) { box.innerHTML = '<div class="mu"></div>'; box.firstChild.textContent = tFiltro ? tFiltro + " no tiene turnos este día." : "No hay turnos para este día."; return }
   const f = fide();
   lista.forEach(t => {
@@ -874,7 +878,8 @@ const TEL_EJ = { AR: "Ej: 3329 412345, con característica, sin 0 ni 15", UY: "E
 const waLink = (tel, txt) => { const d = waNumero(tel); return d ? "https://wa.me/" + d + "?text=" + encodeURIComponent(txt) : null };
 // Link de WhatsApp con el recordatorio escrito: le pide que confirme o que avise para cambiarlo.
 function waTurno(t) {
-  const txt = `¡Hola ${t.cliente}! Te recuerdo tu turno en ${biz.name} ${cuandoTxt(t.day)} a las ${t.hora}${t.servicio ? " (" + t.servicio + ")" : ""}${t.atiende ? " con " + t.atiende : ""}. ¿Me confirmás que venís? Si no podés, avisame y lo pasamos a otro día. ¡Gracias!`;
+  const regalo = tocaPremio(t) ? ` 🎁 ¡Y esta vez te toca ${(fide().premio || "un regalo").replace(/^./, c => c.toLowerCase())} por ser cliente fiel!` : "";
+  const txt = `¡Hola ${t.cliente}! Te recuerdo tu turno en ${biz.name} ${cuandoTxt(t.day)} a las ${t.hora}${t.servicio ? " (" + t.servicio + ")" : ""}${t.atiende ? " con " + t.atiende : ""}.${regalo} ¿Me confirmás que venís? Si no podés, avisame y lo pasamos a otro día. ¡Gracias!`;
   return waLink(t.telefono, txt);
 }
 // Aviso al barbero de que le agendaron un turno.
@@ -912,6 +917,7 @@ async function abrirTurno(t, desde) {
   chips($("testado"), Object.keys(ESTADOS), () => tEstado, v => tEstado = v, v => ESTADOS[v]);
   const opts = (id, l) => { const dl = $(id); dl.innerHTML = ""; [...new Set(l.filter(Boolean))].forEach(v => { const o = document.createElement("option"); o.value = v; dl.appendChild(o) }) };
   opts("tservList", catalog.filter(p => p.unit !== "kg").map(p => p.name));
+  pintaServChips(); $("tservTot").textContent = "";
   opts("tatList", [...barbActivos().map(b => b.nombre), ...members.map(m => m.display_name)]);
   $("tMsg").textContent = ""; $("tForm").hidden = false;
   $("tForm").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1004,12 +1010,37 @@ async function anotarEspera() {
   $("eCli").value = ""; $("eTel").value = ""; say("eMsg", "✓ Anotado en la lista de espera"); cargarTurnos();
 }
 
+// Varios servicios en un turno: se tocan los botones y quedan "Corte + Barba", con el precio sumado.
+const servicios = () => catalog.filter(p => p.unit === "u" && (p.stock === null || p.stock === undefined));
+const servDe = txt => String(txt || "").split(" + ").map(x => x.trim()).filter(Boolean);
+function pintaServChips() {
+  const box = $("tservChips"), l = servicios(); box.innerHTML = ""; box.hidden = !l.length;
+  const elegidos = servDe($("tserv").value).map(x => x.toLowerCase());
+  l.forEach(p => {
+    const on = elegidos.includes(p.name.toLowerCase());
+    const b = document.createElement("button"); b.type = "button"; b.className = "chip" + (on ? " on" : ""); b.textContent = p.name; b.setAttribute("aria-pressed", String(on));
+    b.onclick = () => {
+      const act = servDe($("tserv").value), i = act.findIndex(x => x.toLowerCase() === p.name.toLowerCase());
+      const nuevo = i >= 0 ? act.filter((_, j) => j !== i) : [...act, p.name];
+      $("tserv").value = nuevo.join(" + "); precioServ(); pintaServChips();
+    };
+    box.appendChild(b);
+  });
+}
+// El precio es la suma de los servicios que están en Productos.
+function precioServ() {
+  const ps = servDe($("tserv").value).map(n => catalog.find(x => x.name.toLowerCase() === n.toLowerCase()));
+  if (ps.length && ps.every(Boolean)) $("tprecio").value = ps.reduce((a, p) => a + num(p.price), 0);
+  else if (!ps.length) $("tprecio").value = "";
+  $("tservTot").textContent = ps.length > 1 && ps.every(Boolean) ? ps.length + " servicios · total " + fmt(ps.reduce((a, p) => a + num(p.price), 0)) : "";
+}
 // Cobrar un turno: lleva el servicio a Vender y, al anotar la venta, el turno queda atendido.
 function cobrarTurno(t) {
   turnoCobro = t; suscCobro = null; goTab("venta");
-  const p = t.servicio && catalog.find(x => x.unit !== "kg" && x.name.toLowerCase() === t.servicio.toLowerCase());
+  const ps = servDe(t.servicio).map(n => catalog.find(x => x.unit !== "kg" && x.name.toLowerCase() === n.toLowerCase()));
+  const suma = ps.reduce((a, p) => a + (p ? num(p.price) : 0), 0);
   cart = [];
-  if (p && !isWholesale(local) && (t.precio === null || num(t.precio) === num(p.price))) addProd(p);
+  if (ps.length && ps.every(Boolean) && !isWholesale(local) && (t.precio === null || num(t.precio) === suma)) ps.forEach(addProd);
   else { renderCart(); $("monto").value = t.precio !== null && t.precio !== undefined ? num(t.precio) : ""; calc() }
   pintaTurnoCobro();
   if (!$("monto").value) $("monto").focus();
@@ -1040,7 +1071,7 @@ function wireTurnos() {
   $("eAdd").onclick = anotarEspera;
   $("tCobroNo").onclick = () => { turnoCobro = null; suscCobro = null; cart = []; renderCart(); sync(); pintaTurnoCobro() };
   // Al elegir un servicio que está en Productos, trae su precio; al elegir un cliente conocido, su teléfono.
-  $("tserv").onchange = () => { const p = catalog.find(x => x.name.toLowerCase() === $("tserv").value.trim().toLowerCase()); if (p && $("tprecio").value === "") $("tprecio").value = num(p.price) };
+  $("tserv").onchange = () => { const p = catalog.find(x => x.name.toLowerCase() === $("tserv").value.trim().toLowerCase()); if (p && $("tprecio").value === "") $("tprecio").value = num(p.price); pintaServChips() };
   $("tcli").onchange = () => { const tel = conocidos && conocidos[$("tcli").value.trim()]; if (tel && !$("ttel").value) $("ttel").value = tel };
 }
 
@@ -2183,7 +2214,7 @@ async function leerImport(file) {
   const box = $("pimpRes"); box.textContent = "Leyendo " + file.name + "…"; importar = null;
   let res;
   try {
-    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=39");
+    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=40");
     res = armarProductos(await leerPlanilla(file));
   } catch (e) {
     box.innerHTML = ""; const d = document.createElement("div"); d.className = "imp-err";

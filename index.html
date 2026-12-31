@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=39">
+<link rel="stylesheet" href="styles.css?v=40">
 </head>
 <body>
 
@@ -482,6 +482,7 @@
     <input id="tfecha" type="text">
     <div class="row t-nav"><button type="button" class="chip camb" id="tPrev">‹ Día anterior</button><button type="button" class="chip camb" id="tNext">Día siguiente ›</button></div>
     <div class="mu t-res" id="tRes"></div>
+    <div class="note t-regalo" id="tRegalo" hidden></div>
     <div class="row t-barb" id="tBarb" hidden></div>
     <div id="tLista" class="t-lista"></div>
     <button type="button" class="btn" id="tNuevo">+ Nuevo turno</button>
@@ -511,9 +512,11 @@
     <datalist id="tcliList"></datalist>
     <label for="ttel">WhatsApp <span class="opt">(opcional, para mandarle el recordatorio)</span></label>
     <input id="ttel" type="tel" inputmode="tel" autocomplete="off" maxlength="30" placeholder="Ej: 3329 412345, con característica, sin 0 ni 15">
-    <label for="tserv">Servicio <span class="opt">(opcional)</span></label>
+    <label for="tserv">Servicio <span class="opt">(opcional, podés elegir varios)</span></label>
+    <div class="row t-serv" id="tservChips" hidden></div>
     <input id="tserv" list="tservList" autocomplete="off" maxlength="80" placeholder="Ej: Corte, Color, Barba">
     <datalist id="tservList"></datalist>
+    <div class="mu" id="tservTot" style="margin-top:4px"></div>
     <label for="tprecio">Precio ($) <span class="opt">(opcional)</span></label>
     <input id="tprecio" type="number" inputmode="decimal" placeholder="0">
     <label for="tatiende" id="tatLbl">Atiende <span class="opt">(opcional)</span></label>
@@ -700,8 +703,8 @@
 <div id="ticket"></div>
 <script>
   // Demo con datos de ejemplo (app/?demo): carga una base en memoria antes que la app.
-  if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="js/memoria.js?v=39"><\/script><script src="js/demo.js?v=39"><\/script>');
+  if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="js/memoria.js?v=40"><\/script><script src="js/demo.js?v=40"><\/script>');
 </script>
-<script type="module" src="js/app.js?v=39"></script>
+<script type="module" src="js/app.js?v=40"></script>
 </body>
 </html>
