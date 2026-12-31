@@ -68,3 +68,5 @@ jobs:
         run: node tests/pagar.mjs
       - name: Probar lo de peluquería
         run: node tests/peluqueria.mjs
+      - name: Probar suscripciones, sorteos y tienda
+        run: node tests/clientes.mjs

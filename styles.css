@@ -274,6 +274,28 @@ textarea:focus{outline:none;border-color:var(--ac);box-shadow:0 0 0 3px var(--ac
 .espera .t-a{display:flex;gap:6px;margin-top:8px}
 .espera .t-a .chip{flex:1 1 0;min-width:0;min-height:40px;padding:6px 4px;font-size:14px}
 .turno .t-avisar{display:inline-block;font-size:14px;margin-top:4px;padding:0;color:var(--ac)}
+/* Suscripciones, sorteos y tienda */
+.t-vista{margin:0 0 12px;gap:6px}
+.t-vista .chip{flex:1 1 0;min-width:0;min-height:42px;padding:6px 4px;font-size:14px}
+.susc{position:relative;padding:12px;border:1px solid var(--bd);border-radius:14px;background:var(--bg)}
+.susc .t-c{font-weight:700;font-size:16px;padding-right:44px}
+.susc .t-d{font-size:14px;color:var(--mu);margin-top:2px}
+.susc .t-x{position:absolute;top:6px;right:6px}
+.susc .t-a{display:flex;gap:6px;margin-top:8px}
+.susc .t-a .chip{flex:1 1 0;min-width:0;min-height:40px;padding:6px 4px;font-size:14px}
+.susc .barra{height:8px;border-radius:99px;background:var(--bd);margin-top:8px;overflow:hidden}
+.susc .barra i{display:block;height:100%;background:var(--ac)}
+.susc.vence .barra i{background:#e0a100}
+.susc.vencida{opacity:.7}
+.ti-prods{display:flex;flex-direction:column;gap:4px;max-height:280px;overflow:auto;border:1px solid var(--bd);border-radius:12px;padding:6px 10px}
+.ti-prods label{display:flex;align-items:center;gap:10px;margin:0;font-weight:500;min-height:38px}
+.ti-prods input{width:20px;min-height:20px;flex:0 0 auto}
+.ti-prods small{color:var(--mu);margin-left:auto;white-space:nowrap}
+.turno .t-a{flex-wrap:wrap}
+.turno .t-a .chip{flex:1 1 22%}
+.t-serv{margin-bottom:8px}
+.t-serv .chip{flex:0 0 auto;min-width:0;min-height:38px;padding:6px 12px;font-size:14px}
+.note.t-regalo{background:#fff1c9;color:#6b4600;margin:8px 0 0}
 
 /* Apariencia propia */
 .logo.con-logo{background:#fff;overflow:hidden;padding:2px}

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tienda</title>
+<meta name="description" content="Elegí lo que querés y pedilo por WhatsApp.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1b1f3b">
+<link rel="icon" href="../icons/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../app/styles.css?v=41">
+<style>
+  main{padding-bottom:120px}
+  .r-head{padding:18px 2px 6px}
+  .r-head h1{font-family:var(--f-num);font-size:26px;line-height:1.15;margin:0}
+  .r-head p{margin:4px 0 0;color:var(--mu)}
+  .ti-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .ti-item{border:1px solid var(--bd);border-radius:14px;background:var(--bg);padding:12px;display:flex;flex-direction:column;gap:6px}
+  .ti-item b{font-size:16px;line-height:1.25}
+  .ti-item .pr{font-weight:700;font-size:18px;font-variant-numeric:tabular-nums}
+  .ti-item small{color:var(--mu)}
+  .ti-q{display:flex;align-items:center;gap:6px;margin-top:auto}
+  .ti-q .chip{flex:0 0 auto;min-width:42px;min-height:40px;padding:4px;font-size:20px;line-height:1}
+  .ti-q span{flex:1;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+  .ti-pie{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--bd);padding:12px 16px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -6px 20px rgba(0,0,0,.06)}
+  .ti-pie .in{max-width:640px;margin:0 auto;display:flex;gap:10px;align-items:center}
+  .ti-pie .ti-total{flex:0 0 auto;font-weight:700;font-size:18px}
+  .ti-pie .ti-total small{display:block;font-weight:500;color:var(--mu)}
+  .ti-pie .btn{margin:0;flex:1 1 auto;min-width:0;width:auto;padding:0 14px;font-size:16px}
+  .r-pie{text-align:center;color:var(--mu);font-size:13px;margin-top:20px}
+  .r-pie a{color:inherit}
+  .demo-aviso{background:var(--ac);color:var(--ac-ink);font-size:14px;padding:10px 16px;text-align:center}
+</style>
+</head>
+<body>
+<div class="demo-aviso" id="tDemo" hidden>Así ven tus clientes tu tienda online. Es una demo: el pedido no se manda.</div>
+<main>
+  <div class="r-head"><h1 id="tNom">Tienda</h1><p id="tSub">Elegí lo que querés y pedilo por WhatsApp.</p></div>
+  <div class="card" id="tCarga"><div class="mu">Cargando...</div></div>
+  <div class="card" id="tCerrado" hidden><h2 class="card-title">Esta tienda no está disponible</h2><p class="mu">Puede que el negocio la haya pausado o que el link esté mal escrito. Consultá directamente con el negocio.</p></div>
+  <div id="tForm" hidden>
+    <div class="card"><div class="ti-grid" id="tProds"></div></div>
+    <div class="card">
+      <label for="tCli" style="margin-top:0">Tu nombre</label>
+      <input id="tCli" maxlength="80" autocomplete="name">
+      <label for="tNota">¿Algo más? <span class="opt">(opcional: talle, color, si lo retirás o te lo mandan)</span></label>
+      <input id="tNota" maxlength="200" autocomplete="off">
+      <div class="ok" id="tMsg"></div>
+    </div>
+  </div>
+  <p class="r-pie">Tienda con <a href="../">Kovo</a></p>
+</main>
+<div class="ti-pie" id="tPie" hidden><div class="in"><div class="ti-total" id="tTot">$0<small>Elegí qué querés</small></div><button type="button" class="btn" id="tPedir">Pedir por WhatsApp</button></div></div>
+<script>
+  if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="../app/js/memoria.js?v=41"><\/script><script src="../app/js/demo.js?v=41"><\/script>');
+</script>
+<script type="module" src="tienda.js?v=41"></script>
+</body>
+</html>

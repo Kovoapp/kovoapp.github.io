@@ -47,6 +47,7 @@ function errMsg(e) {
   if (/color|fondo|logo/.test(m) && /column|schema cache|PGRST204|does not exist/i.test(m)) return "Falta actualizar la base de datos para cambiar la apariencia (supabase/apariencia.sql).";
   if (/logo_check/.test(m)) return "Ese logo no se pudo guardar. Probá con otra imagen PNG o JPG.";
   if (/notas/.test(m) && /column|schema cache|PGRST20[45]|does not exist|relation/i.test(m)) return "Falta actualizar la base de datos para usar el anotador (supabase/notas.sql).";
+  if (/planes|suscrip|sorteo|tienda|en_tienda/.test(m) && /column|schema cache|PGRST20[45]|does not exist|relation/i.test(m)) return "Falta actualizar la base de datos para suscripciones, sorteos y tienda (supabase/clientes.sql).";
   if (/barberos|espera|fidelidad|serie|avisado|confirmado/.test(m) && /column|schema cache|PGRST20[45]|does not exist|relation/i.test(m)) return "Falta actualizar la base de datos para las funciones de peluquería (supabase/peluqueria.sql).";
   if (/turnos/.test(m) && /column|schema cache|PGRST20[45]|does not exist|relation/i.test(m)) return "Falta actualizar la base de datos para usar los turnos (supabase/turnos.sql).";
   if (/pais/.test(m) && /column|schema cache|PGRST204|does not exist/i.test(m)) return "Falta actualizar la base de datos para elegir el país (correr de nuevo supabase/reservas.sql).";
@@ -128,7 +129,7 @@ function downloadCsv(name, rows) {
 // ---------------------------------------------------------------
 let sb = null, user = null;
 let biz = null, role = null, members = [];
-let shops = [], pays = [], clientes = [], provs = [], catalog = [], costs = {}, fiados = [], notas = [], barberos = [];
+let shops = [], pays = [], clientes = [], provs = [], catalog = [], costs = {}, fiados = [], notas = [], barberos = [], planes = [];
 const isMgr = () => role === "owner" || role === "admin";
 const activeShops = () => shops.filter(s => s.active);
 const retailShops = () => activeShops().filter(s => s.kind === "retail");
@@ -407,7 +408,7 @@ async function cancelarSuscripcion() {
 
 async function loadRefs(b) {
   const q = t => sb.from(t).select("*").eq("business_id", b);
-  const [bz, sh, pm, cl, pv, pr, mb, pc, adm, fd, nt, bb] = await Promise.all([
+  const [bz, sh, pm, cl, pv, pr, mb, pc, adm, fd, nt, bb, pl] = await Promise.all([
     sb.from("businesses").select("*").eq("id", b).single(),
     q("shops").order("position"), q("payment_methods").order("position"),
     q("clients").order("name"), isMgr() ? q("providers").order("name") : Promise.resolve({ data: [] }),
@@ -416,7 +417,8 @@ async function loadRefs(b) {
     sb.rpc("is_platform_admin"),
     q("fiados").order("created_at", { ascending: false }),
     q("notas").order("created_at"),
-    q("barberos").order("position")
+    q("barberos").order("position"),
+    q("planes").order("created_at")
   ]);
   if (bz.error && sinRed(bz.error) && cajaGuardada(b)) return;
   esAdminApp = !!(adm && adm.data); $("adm").hidden = !esAdminApp;
@@ -424,15 +426,16 @@ async function loadRefs(b) {
   fiados = (fd && !fd.error && fd.data) || [];
   notas = (nt && !nt.error && nt.data) || [];
   barberos = (bb && !bb.error && bb.data) || [];
+  planes = (pl && !pl.error && pl.data) || [];
   costs = {}; (pc.data || []).forEach(c => costs[c.product_id] = num(c.cost));
   if (biz) guardarCaja();
 }
 // Lo último que se cargó queda en el celular, para poder abrir la caja y vender sin internet.
-function guardarCaja() { store.set("cajaGuardada", JSON.stringify({ uid: user.id, role: realRole, biz, shops, pays, clientes, provs, catalog, members, costs, fiados, notas, barberos })) }
+function guardarCaja() { store.set("cajaGuardada", JSON.stringify({ uid: user.id, role: realRole, biz, shops, pays, clientes, provs, catalog, members, costs, fiados, notas, barberos, planes })) }
 function cajaGuardada(b) {
   let c = null; try { c = JSON.parse(store.get("cajaGuardada", "null")) } catch (e) { }
   if (!c || c.uid !== user.id || !c.biz || (b && c.biz.id !== b)) return null;
-  ({ biz, shops, pays, clientes, provs, catalog, members, costs } = c); fiados = c.fiados || []; notas = c.notas || []; barberos = c.barberos || [];
+  ({ biz, shops, pays, clientes, provs, catalog, members, costs } = c); fiados = c.fiados || []; notas = c.notas || []; barberos = c.barberos || []; planes = c.planes || [];
   return c;
 }
 
@@ -525,7 +528,7 @@ function startApp() {
   pintaRubro();
   if (tab === "turnos" && !biz.turnos) goTab("venta");
   else if (!started && biz.turnos && !window.__DEMO_TAB__) goTab("turnos");
-  else if (tab === "turnos") cargarTurnos();
+  else if (tab === "turnos") abrirVistaT();
   $$(".owner-only").forEach(e => e.hidden = role !== "owner");
   pintaPlan(); pintaVista(); cargarAlertas(); subirPendientes();
   if (!activeShops().find(s => s.id === local)) local = (activeShops()[0] || {}).id;
@@ -643,7 +646,8 @@ async function anotarVenta() {
   if (fiar) enCelu ? pintaFiado() : cargarFiado();
   last = data; $("imp").hidden = false;
   const turno = turnoCobro ? await turnoCobrado(turnoCobro, enCelu ? null : data.id) : null;
-  ultima = { id: data.id, amount: monto, shop: shopName(local), payment: pago, at: Date.now(), items: data.items, turno }; store.set("ultimaVenta", JSON.stringify(ultima)); pintaUndo();
+  const susc = suscCobro ? await suscCobrada(suscCobro, enCelu ? null : data.id) : null;
+  ultima = { id: data.id, amount: monto, shop: shopName(local), payment: pago, at: Date.now(), items: data.items, turno, susc }; store.set("ultimaVenta", JSON.stringify(ultima)); pintaUndo();
   mcli = null; $("cbus").value = ""; $("cres").hidden = true; $("mdel").hidden = true; pintaCli();
   cart = []; renderCart(); $("monto").value = ""; $("paga").value = ""; calc();
 }
@@ -657,13 +661,13 @@ async function deshacer() {
   if (!ultima) return;
   if (!await ask("¿Eliminar la última venta: " + fmt(ultima.amount) + " en " + ultima.shop + " (" + ultima.payment + ")?")) return;
   if (pendientes().some(x => x.id === ultima.id)) {
-    guardarPend(pendientes().filter(x => x.id !== ultima.id)); say("msg", "Venta eliminada"); moverStock(ultima.items, 1); pintaFiado(); turnoSinCobrar(ultima.turno);
+    guardarPend(pendientes().filter(x => x.id !== ultima.id)); say("msg", "Venta eliminada"); moverStock(ultima.items, 1); pintaFiado(); turnoSinCobrar(ultima.turno); suscSinCobrar(ultima.susc);
     ultima = null; last = null; store.del("ultimaVenta"); pintaUndo(); $("imp").hidden = true; return;
   }
   const { error, count } = await sb.from("sales").delete({ count: "exact" }).eq("id", ultima.id);
   if (error) return aviso(errMsg(error));
   if (count === 0) aviso("No se pudo eliminar: ya pasaron más de 15 minutos. Pedile al dueño que la borre desde Resumen.");
-  else { say("msg", "Venta eliminada"); moverStock(ultima.items, 1); if (ultima.payment === "Fiado") cargarFiado(); turnoSinCobrar(ultima.turno) }
+  else { say("msg", "Venta eliminada"); moverStock(ultima.items, 1); if (ultima.payment === "Fiado") cargarFiado(); turnoSinCobrar(ultima.turno); suscSinCobrar(ultima.susc) }
   ultima = null; last = null; store.del("ultimaVenta"); pintaUndo(); $("imp").hidden = true;
 }
 
@@ -758,7 +762,8 @@ async function cargarTurnos() {
   const [r, e] = await Promise.all([
     sb.from("turnos").select("*").eq("business_id", biz.id).eq("day", dia).order("hora"),
     sb.from("espera").select("*").eq("business_id", biz.id).eq("day", dia).order("created_at"),
-    fide() && !visitas ? cargarVisitas() : null
+    fide() && !visitas ? cargarVisitas() : null,
+    planes.length ? leerSusc() : null
   ]);
   if (n !== tPide) return; // mientras tanto se pidió otro día
   espera = (e && !e.error && e.data) || [];
@@ -770,16 +775,16 @@ async function cargarTurnos() {
 // Con eso se sabe cuándo le toca el regalo.
 let reservas = {};
 async function cargarVisitas() {
-  const { data, error } = await sb.from("turnos").select("id,cliente,telefono,day,hora,estado,sale_id").eq("business_id", biz.id).limit(20000);
+  const { data, error } = await sb.from("turnos").select("*").eq("business_id", biz.id).limit(20000);
   if (error) return;
   const m = {}, r = {};
   (data || []).sort((a, b) => (a.day + a.hora).localeCompare(b.day + b.hora)).forEach(t => {
     const k = claveCli(t); r[k] = (r[k] || 0) + 1;
-    if (t.estado === "atendido" && t.sale_id) (m[k] = m[k] || []).push(t.id);
+    if (t.estado === "atendido" && (t.sale_id || t.suscripcion_id)) (m[k] = m[k] || []).push(t.id);
   });
   visitas = m; reservas = r;
 }
-const pagado = t => t.estado === "atendido" && !!t.sale_id;
+const pagado = t => t.estado === "atendido" && !!(t.sale_id || t.suscripcion_id);
 // Qué número de visita es este turno: si ya se cobró, su lugar en la lista; si no, la que sería al cobrarlo.
 function numVisita(t) {
   if (!visitas) return 0;
@@ -787,7 +792,7 @@ function numVisita(t) {
   return i >= 0 ? i + 1 : pagado(t) ? l.length : l.length + 1;
 }
 const pagas = t => visitas ? (visitas[claveCli(t)] || []).length : 0;
-const tocaPremio = t => { const f = fide(); if (!f || t.estado === "no_vino" || (t.estado === "atendido" && !t.sale_id)) return false; const v = numVisita(t); return v > 0 && v % num(f.visitas) === 0 };
+const tocaPremio = t => { const f = fide(); if (!f || t.estado === "no_vino" || (t.estado === "atendido" && !t.sale_id && !t.suscripcion_id)) return false; const v = numVisita(t); return v > 0 && v % num(f.visitas) === 0 };
 // Cuando otro celular cambia la agenda.
 function pedirTurnos() { clearTimeout(tTimer); visitas = null; tTimer = setTimeout(cargarTurnos, 300) }
 
@@ -812,6 +817,10 @@ function pintaTurnos(err) {
   const prev = vivos.reduce((a, t) => a + num(t.precio), 0);
   $("tRes").textContent = err || diaLargo(dia) + (dia === hoy() ? " (hoy)" : "") + (tFiltro ? " · " + tFiltro : "") + (lista.length ? " · " + plural(vivos.length, "turno") + (at.length ? " · " + at.length + (at.length === 1 ? " atendido" : " atendidos") : "") + (prev ? " · previsto " + fmt(prev) : "") : "");
   $("tRes").classList.toggle("err", !!err);
+  // El día del corte gratis, arriba de la agenda: a quién le toca el regalo.
+  const regalos = fide() && visitas ? lista.filter(t => t.estado === "pendiente" && tocaPremio(t)) : [];
+  $("tRegalo").hidden = !regalos.length;
+  if (regalos.length) $("tRegalo").textContent = "🎁 " + (dia === hoy() ? "Hoy" : "Este día") + " le toca " + (fide().premio || "el regalo").replace(/^./, c => c.toLowerCase()) + " a " + regalos.map(t => t.cliente + " (" + t.hora + ")").join(", ") + ". No te olvides al cobrar.";
   if (!lista.length && !err) { box.innerHTML = '<div class="mu"></div>'; box.firstChild.textContent = tFiltro ? tFiltro + " no tiene turnos este día." : "No hay turnos para este día."; return }
   const f = fide();
   lista.forEach(t => {
@@ -826,6 +835,9 @@ function pintaTurnos(err) {
     if (t.estado !== "pendiente") pills.push(pill(t.estado === "atendido" ? "Atendido" : "No vino", t.estado === "no_vino" ? "no" : ""));
     else if (t.confirmado) pills.push(pill("✓ Confirmó", "ok"));
     else if (t.avisado) pills.push(pill("Recordado", "off"));
+    const sus = t.estado === "pendiente" && suscDe(t);
+    if (sus) pills.push(pill("Plan: " + queda(sus, estadoSusc(sus, t.day)), "ok"));
+    else if (t.suscripcion_id) pills.push(pill("Con su plan", "ok"));
     if (f && visitas) {
       const k = claveCli(t), res = reservas[k] || 0;
       if (tocaPremio(t)) pills.push(pill("🎁 " + (pagado(t) ? "Visita " : "Al cobrar, visita ") + numVisita(t) + ": " + (f.premio || "regalo"), "gift"));
@@ -847,7 +859,8 @@ function pintaTurnos(err) {
     if (t.estado === "pendiente") {
       const ac = document.createElement("div"); ac.className = "t-a";
       const btn = (txt, fn, on) => { const b = document.createElement("button"); b.type = "button"; b.className = "chip" + (on ? " on" : " camb"); b.textContent = txt; b.onclick = fn; ac.appendChild(b) };
-      btn("Cobrar", () => cobrarTurno(t), true);
+      if (sus) btn("Usar plan", () => usarPlan(t, sus), true);
+      btn("Cobrar", () => cobrarTurno(t), !sus);
       const wa = waTurno(t); if (wa) btn("Recordar", () => { window.open(wa, "_blank", "noopener"); if (!t.avisado) marcarTurno(t, { avisado: true }) });
       if (t.avisado && !t.confirmado) btn("Confirmó", () => marcarTurno(t, { confirmado: true }));
       btn("No vino", () => estadoTurno(t, "no_vino"));
@@ -913,7 +926,8 @@ const TEL_EJ = { AR: "Ej: 3329 412345, con característica, sin 0 ni 15", UY: "E
 const waLink = (tel, txt) => { const d = waNumero(tel); return d ? "https://wa.me/" + d + "?text=" + encodeURIComponent(txt) : null };
 // Link de WhatsApp con el recordatorio escrito: le pide que confirme o que avise para cambiarlo.
 function waTurno(t) {
-  const txt = `¡Hola ${t.cliente}! Te recuerdo tu turno en ${biz.name} ${cuandoTxt(t.day)} a las ${t.hora}${t.servicio ? " (" + t.servicio + ")" : ""}${t.atiende ? " con " + t.atiende : ""}. ¿Me confirmás que venís? Si no podés, avisame y lo pasamos a otro día. ¡Gracias!`;
+  const regalo = tocaPremio(t) ? ` 🎁 ¡Y esta vez te toca ${(fide().premio || "un regalo").replace(/^./, c => c.toLowerCase())} por ser cliente fiel!` : "";
+  const txt = `¡Hola ${t.cliente}! Te recuerdo tu turno en ${biz.name} ${cuandoTxt(t.day)} a las ${t.hora}${t.servicio ? " (" + t.servicio + ")" : ""}${t.atiende ? " con " + t.atiende : ""}.${regalo} ¿Me confirmás que venís? Si no podés, avisame y lo pasamos a otro día. ¡Gracias!`;
   return waLink(t.telefono, txt);
 }
 // Aviso al barbero de que le agendaron un turno.
@@ -951,6 +965,7 @@ async function abrirTurno(t, desde) {
   chips($("testado"), Object.keys(ESTADOS), () => tEstado, v => tEstado = v, v => ESTADOS[v]);
   const opts = (id, l) => { const dl = $(id); dl.innerHTML = ""; [...new Set(l.filter(Boolean))].forEach(v => { const o = document.createElement("option"); o.value = v; dl.appendChild(o) }) };
   opts("tservList", catalog.filter(p => p.unit !== "kg").map(p => p.name));
+  pintaServChips(); $("tservTot").textContent = "";
   opts("tatList", [...barbActivos().map(b => b.nombre), ...members.map(m => m.display_name)]);
   $("tMsg").textContent = ""; $("tForm").hidden = false;
   $("tForm").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -970,7 +985,7 @@ async function guardarTurno() {
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)) return say("tMsg", "Elegí la hora.", true);
   if (precio !== null && !(precio >= 0)) return say("tMsg", "El precio tiene que ser un número.", true);
   const row = { day, hora, minutos, cliente, telefono: $("ttel").value.trim(), servicio: $("tserv").value.trim(), precio, atiende: $("tatiende").value.trim(), nota: $("tnota").value.trim() };
-  if (tEdit) { row.estado = tEstado; if (tEstado !== tEdit.estado) visitas = null; if (tEstado === "no_vino" && tEdit.estado === "pendiente") seLibero(tEdit) }
+  if (tEdit) { row.estado = tEstado; if (tEstado === "pendiente" && tEdit.suscripcion_id) row.suscripcion_id = null; if (tEstado !== tEdit.estado) visitas = null; if (tEstado === "no_vino" && tEdit.estado === "pendiente") seLibero(tEdit) }
   // Avisa si se pisa con otro turno de la misma persona que atiende.
   const ese = day === diaTurnos() ? { data: turnos } : await sb.from("turnos").select("*").eq("business_id", biz.id).eq("day", day);
   const ini = aMin(hora), fin = ini + minutos;
@@ -1043,18 +1058,44 @@ async function anotarEspera() {
   $("eCli").value = ""; $("eTel").value = ""; say("eMsg", "✓ Anotado en la lista de espera"); cargarTurnos();
 }
 
+// Varios servicios en un turno: se tocan los botones y quedan "Corte + Barba", con el precio sumado.
+const servicios = () => catalog.filter(p => p.unit === "u" && (p.stock === null || p.stock === undefined));
+const servDe = txt => String(txt || "").split(" + ").map(x => x.trim()).filter(Boolean);
+function pintaServChips() {
+  const box = $("tservChips"), l = servicios(); box.innerHTML = ""; box.hidden = !l.length;
+  const elegidos = servDe($("tserv").value).map(x => x.toLowerCase());
+  l.forEach(p => {
+    const on = elegidos.includes(p.name.toLowerCase());
+    const b = document.createElement("button"); b.type = "button"; b.className = "chip" + (on ? " on" : ""); b.textContent = p.name; b.setAttribute("aria-pressed", String(on));
+    b.onclick = () => {
+      const act = servDe($("tserv").value), i = act.findIndex(x => x.toLowerCase() === p.name.toLowerCase());
+      const nuevo = i >= 0 ? act.filter((_, j) => j !== i) : [...act, p.name];
+      $("tserv").value = nuevo.join(" + "); precioServ(); pintaServChips();
+    };
+    box.appendChild(b);
+  });
+}
+// El precio es la suma de los servicios que están en Productos.
+function precioServ() {
+  const ps = servDe($("tserv").value).map(n => catalog.find(x => x.name.toLowerCase() === n.toLowerCase()));
+  if (ps.length && ps.every(Boolean)) $("tprecio").value = ps.reduce((a, p) => a + num(p.price), 0);
+  else if (!ps.length) $("tprecio").value = "";
+  $("tservTot").textContent = ps.length > 1 && ps.every(Boolean) ? ps.length + " servicios · total " + fmt(ps.reduce((a, p) => a + num(p.price), 0)) : "";
+}
 // Cobrar un turno: lleva el servicio a Vender y, al anotar la venta, el turno queda atendido.
 function cobrarTurno(t) {
-  turnoCobro = t; goTab("venta");
-  const p = t.servicio && catalog.find(x => x.unit !== "kg" && x.name.toLowerCase() === t.servicio.toLowerCase());
+  turnoCobro = t; suscCobro = null; goTab("venta");
+  const ps = servDe(t.servicio).map(n => catalog.find(x => x.unit !== "kg" && x.name.toLowerCase() === n.toLowerCase()));
+  const suma = ps.reduce((a, p) => a + (p ? num(p.price) : 0), 0);
   cart = [];
-  if (p && !isWholesale(local) && (t.precio === null || num(t.precio) === num(p.price))) addProd(p);
+  if (ps.length && ps.every(Boolean) && !isWholesale(local) && (t.precio === null || num(t.precio) === suma)) ps.forEach(addProd);
   else { renderCart(); $("monto").value = t.precio !== null && t.precio !== undefined ? num(t.precio) : ""; calc() }
   pintaTurnoCobro();
   if (!$("monto").value) $("monto").focus();
 }
 function pintaTurnoCobro() {
-  $("tCobro").hidden = !turnoCobro;
+  $("tCobro").hidden = !turnoCobro && !suscCobro;
+  if (suscCobro && !turnoCobro) $("tCobroTxt").textContent = "Cobrando la suscripción de " + suscCobro.cliente + " · " + suscCobro.plan_nombre;
   if (turnoCobro) $("tCobroTxt").textContent = "Cobrando el turno de " + turnoCobro.cliente + " · " + turnoCobro.hora + (turnoCobro.servicio ? " · " + turnoCobro.servicio : "") + (tocaPremio(turnoCobro) ? " · 🎁 Le toca: " + (fide().premio || "el regalo") : "");
 }
 async function turnoCobrado(t, saleId) {
@@ -1076,9 +1117,9 @@ function wireTurnos() {
   $("tGuardar").onclick = guardarTurno;
   $("trep").onchange = () => { $("tveces").hidden = $("trep").value === "0" };
   $("eAdd").onclick = anotarEspera;
-  $("tCobroNo").onclick = () => { turnoCobro = null; cart = []; renderCart(); sync(); pintaTurnoCobro() };
+  $("tCobroNo").onclick = () => { turnoCobro = null; suscCobro = null; cart = []; renderCart(); sync(); pintaTurnoCobro() };
   // Al elegir un servicio que está en Productos, trae su precio; al elegir un cliente conocido, su teléfono.
-  $("tserv").onchange = () => { const p = catalog.find(x => x.name.toLowerCase() === $("tserv").value.trim().toLowerCase()); if (p && $("tprecio").value === "") $("tprecio").value = num(p.price) };
+  $("tserv").onchange = () => { const p = catalog.find(x => x.name.toLowerCase() === $("tserv").value.trim().toLowerCase()); if (p && $("tprecio").value === "") $("tprecio").value = num(p.price); pintaServChips() };
   $("tcli").onchange = () => { const tel = conocidos && conocidos[$("tcli").value.trim()]; if (tel && !$("ttel").value) $("ttel").value = tel };
 }
 
@@ -1160,6 +1201,292 @@ function wirePelu() {
     if (error) return say("fMsg", errMsg(error), true);
     visitas = null; say("fMsg", $("fOn").checked ? "✓ Guardado: en la agenda vas a ver la visita de cada cliente" : "✓ Guardado"); reloadRefs();
   };
+}
+
+// ---------------------------------------------------------------
+// Turnos → Suscripciones y Sorteos (además de la agenda)
+// ---------------------------------------------------------------
+const VISTAS_T = { agenda: "Agenda", susc: "Suscripciones", sorteo: "Sorteos" };
+let tVista = "agenda", suscs = [], usos = {}, suscCobro = null, sEdit = null, sPlan = null, sorteos = [], participantes = [];
+function abrirVistaT() {
+  if (!VISTAS_T[tVista]) tVista = "agenda";
+  const box = $("tVista"); box.innerHTML = "";
+  Object.entries(VISTAS_T).forEach(([k, v]) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "chip" + (tVista === k ? " on" : ""); b.textContent = v;
+    b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(tVista === k));
+    b.onclick = () => { tVista = k; abrirVistaT() }; box.appendChild(b);
+  });
+  $("vAgenda").hidden = tVista !== "agenda"; $("vSusc").hidden = tVista !== "susc"; $("vSorteo").hidden = tVista !== "sorteo";
+  if (tVista === "agenda") cargarTurnos(); else if (tVista === "susc") cargarSusc(true); else cargarSorteos();
+}
+const difDias = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5);
+// Cuánto le queda a una suscripción en un día: días, cortes y si sigue vigente.
+function estadoSusc(s, dia = hoy()) {
+  const usados = usos[s.id] || 0, quedanC = s.cortes ? Math.max(0, s.cortes - usados) : null;
+  const quedanD = Math.max(0, difDias(dia, s.hasta) + 1), total = difDias(s.desde, s.hasta) + 1;
+  const activa = dia >= s.desde && dia <= s.hasta && (quedanC === null || quedanC > 0);
+  return { usados, quedanC, quedanD, total, activa, vence: activa && (quedanD <= 5 || quedanC === 1) };
+}
+const suscDe = t => suscs.find(s => claveCli(s) === claveCli(t) && estadoSusc(s, t.day).activa);
+const queda = (s, e) => (e.quedanC === null ? "cortes ilimitados" : e.quedanC === 1 ? "queda 1 corte" : "quedan " + e.quedanC + " cortes") + " · " + (e.quedanD === 1 ? "último día" : e.quedanD + " días");
+// Las suscripciones vigentes o vencidas hace poco, y cuántos cortes se usaron de cada una.
+async function leerSusc() {
+  const { data, error } = await sb.from("suscripciones").select("*").eq("business_id", biz.id).gte("hasta", sumarDia(hoy(), -60)).order("hasta");
+  if (error) { suscs = []; return error }
+  suscs = data || []; usos = {};
+  if (suscs.length) {
+    const r = await sb.from("turnos").select("id,suscripcion_id").eq("business_id", biz.id).in("suscripcion_id", suscs.map(s => s.id));
+    (r.data || []).forEach(t => { usos[t.suscripcion_id] = (usos[t.suscripcion_id] || 0) + 1 });
+  }
+  return null;
+}
+async function cargarSusc(pintar) {
+  const err = await leerSusc();
+  if (pintar) pintaSusc(err);
+}
+function pintaSusc(err) {
+  const box = $("sLista"); box.innerHTML = "";
+  const act = planes.filter(p => p.activo !== false);
+  $("sSinPlanes").hidden = !!act.length; $("sNueva").hidden = !act.length;
+  if (err) { $("sRes").textContent = sinRed(err) ? "Sin internet: las suscripciones se ven cuando vuelva la conexión." : errMsg(err); $("sRes").classList.add("err"); return }
+  $("sRes").classList.remove("err");
+  const conE = suscs.map(s => ({ s, e: estadoSusc(s) })).sort((a, b) => (b.e.activa - a.e.activa) || a.s.hasta.localeCompare(b.s.hasta));
+  const n = conE.filter(x => x.e.activa).length, v = conE.filter(x => x.e.vence).length;
+  $("sRes").textContent = conE.length ? plural(n, "activa") + (v ? " · " + v + " por vencer" : "") : "";
+  if (!conE.length) { box.innerHTML = '<div class="mu">Todavía no hay suscripciones.</div>'; return }
+  conE.forEach(({ s, e }) => {
+    const d = document.createElement("div"); d.className = "susc" + (e.vence ? " vence" : "") + (e.activa ? "" : " vencida");
+    const c = document.createElement("div"); c.className = "t-c"; c.textContent = s.cliente + " ";
+    c.appendChild(pill(s.plan_nombre, e.activa ? "ok" : "off"));
+    if (!s.sale_id && num(s.precio) > 0) { c.appendChild(document.createTextNode(" ")); c.appendChild(pill("Sin cobrar", "no")) }
+    d.appendChild(c);
+    const l1 = document.createElement("div"); l1.className = "t-d";
+    l1.textContent = e.activa ? (e.quedanC === null ? "C" + queda(s, e).slice(1) : "Le " + queda(s, e)) + " · vence el " + toAR(s.hasta).slice(0, 5) : "Vencida" + (s.hasta < hoy() ? " el " + toAR(s.hasta).slice(0, 5) : ": ya usó los " + s.cortes + " cortes");
+    const l2 = document.createElement("div"); l2.className = "t-d";
+    l2.textContent = (s.cortes ? e.usados + " de " + s.cortes + " cortes usados" : plural(e.usados, "corte") + " usado" + (e.usados === 1 ? "" : "s")) + " · " + fmt(s.precio);
+    const barra = document.createElement("div"); barra.className = "barra"; const i = document.createElement("i");
+    i.style.width = Math.round(100 * (s.cortes ? (e.quedanC || 0) / s.cortes : e.quedanD / e.total)) + "%"; barra.appendChild(i);
+    d.append(l1, l2, barra);
+    const x = document.createElement("div"); x.className = "t-x";
+    x.appendChild(delBtn(async () => {
+      if (!await ask("¿Borrar la suscripción de " + s.cliente + "? Los turnos que usó quedan en la agenda.")) return;
+      const { error } = await sb.from("suscripciones").delete().eq("id", s.id);
+      if (error) return aviso(errMsg(error));
+      toast("Suscripción borrada"); cargarSusc(true);
+    }, "Borrar suscripción")); d.appendChild(x);
+    const ac = document.createElement("div"); ac.className = "t-a";
+    const btn = (txt, fn, on) => { const b = document.createElement("button"); b.type = "button"; b.className = "chip" + (on ? " on" : " camb"); b.textContent = txt; b.onclick = fn; ac.appendChild(b) };
+    if (!s.sale_id && num(s.precio) > 0) btn("Cobrar", () => cobrarSusc(s), true);
+    const txt = e.activa
+      ? `¡Hola ${s.cliente}! Te cuento cómo va tu plan ${s.plan_nombre} en ${biz.name}: te ${queda(s, e)} (vence el ${toAR(s.hasta).slice(0, 5)}). ¿Te reservo un turno?`
+      : `¡Hola ${s.cliente}! Se terminó tu plan ${s.plan_nombre} en ${biz.name}. ¿Lo renovamos? Son ${fmt(s.precio)}.`;
+    const wa = waLink(s.telefono, txt); if (wa) btn("WhatsApp", () => window.open(wa, "_blank", "noopener"));
+    if (!e.activa || e.vence) btn("Renovar", () => abrirSusc(s), e.activa ? false : !(!s.sale_id && num(s.precio) > 0));
+    d.appendChild(ac); box.appendChild(d);
+  });
+}
+function abrirSusc(de) {
+  const act = planes.filter(p => p.activo !== false);
+  if (!act.length) return aviso("Primero armá un plan en Ajustes → Turnos → Planes para tus clientes.");
+  sPlan = (de && act.find(p => p.id === de.plan_id)) || act[0];
+  chips($("sPlanes"), act.map(p => p.id), () => sPlan.id, v => { sPlan = act.find(p => p.id === v); resumenSusc() }, v => { const p = act.find(x => x.id === v); return p.nombre + " · " + fmt(p.precio) });
+  $("scli").value = de ? de.cliente : ""; $("stel").value = de ? de.telefono : ""; $("stel").placeholder = TEL_EJ[paisBiz()];
+  // Al renovar, la nueva arranca cuando termina la anterior (o hoy, si ya venció).
+  setF("sdesde", de && de.hasta >= hoy() ? sumarDia(de.hasta, 1) : hoy());
+  $("sMsg").textContent = ""; $("sForm").hidden = false; resumenSusc();
+  $("sForm").scrollIntoView({ behavior: "smooth", block: "start" });
+  if (!de) $("scli").focus();
+}
+function resumenSusc() {
+  const desde = isoF("sdesde") || hoy(), p = sPlan;
+  if (!p) return;
+  $("sResumen").textContent = p.nombre + ": " + fmt(p.precio) + ", del " + toAR(desde).slice(0, 5) + " al " + toAR(sumarDia(desde, p.dias - 1)).slice(0, 5) + " · " + (p.cortes ? plural(p.cortes, "corte") : "cortes ilimitados");
+  $("sGuardar").textContent = num(p.precio) > 0 ? "Anotar y cobrar" : "Anotar";
+}
+async function guardarSusc() {
+  const cliente = $("scli").value.trim(), telefono = $("stel").value.trim(), desde = isoF("sdesde"), p = sPlan;
+  if (!p) return say("sMsg", "Elegí un plan.", true);
+  if (!cliente) { $("scli").focus(); return say("sMsg", "Escribí el nombre del cliente.", true) }
+  if (!desde) return say("sMsg", "Revisá la fecha.", true);
+  $("sGuardar").disabled = true;
+  const { data, error } = await sb.from("suscripciones").insert({ business_id: biz.id, plan_id: p.id, plan_nombre: p.nombre, cliente, telefono, desde, hasta: sumarDia(desde, p.dias - 1), cortes: p.cortes || null, precio: num(p.precio) }).select().single();
+  $("sGuardar").disabled = false;
+  if (error) return say("sMsg", errMsg(error), true);
+  $("sForm").hidden = true; toast("Suscripción de " + cliente + " anotada");
+  if (num(p.precio) > 0) cobrarSusc(data); else cargarSusc(true);
+}
+// Cobrar una suscripción: lleva el precio a la caja y, al anotar la venta, queda cobrada.
+function cobrarSusc(s) {
+  turnoCobro = null; suscCobro = s; goTab("venta");
+  cart = []; renderCart(); $("monto").value = num(s.precio); calc(); pintaTurnoCobro();
+}
+async function suscCobrada(s, saleId) {
+  suscCobro = null; pintaTurnoCobro();
+  if (!saleId) return null;
+  const { error } = await sb.from("suscripciones").update({ sale_id: saleId }).eq("id", s.id);
+  if (error) { aviso("La venta se anotó, pero la suscripción de " + s.cliente + " no quedó marcada como cobrada."); return null }
+  toast("Suscripción de " + s.cliente + " cobrada"); return s.id;
+}
+function suscSinCobrar(id) { if (id) sb.from("suscripciones").update({ sale_id: null }).eq("id", id).then(() => { }) }
+// Usar el plan en un turno: queda atendido y cuenta un corte.
+async function usarPlan(t, s) {
+  const { error } = await sb.from("turnos").update({ estado: "atendido", suscripcion_id: s.id }).eq("id", t.id);
+  if (error) return aviso(errMsg(error));
+  usos[s.id] = (usos[s.id] || 0) + 1; visitas = null;
+  const e = estadoSusc(s, t.day);
+  toast(t.cliente + " usó su plan: " + (e.quedanC === null ? "cortes ilimitados" : e.quedanC === 0 ? "ya no le quedan cortes" : e.quedanC === 1 ? "le queda 1 corte" : "le quedan " + e.quedanC + " cortes"));
+  cargarTurnos();
+}
+
+// Sorteos
+async function cargarSorteos() {
+  const { data, error } = await sb.from("sorteos").select("*").eq("business_id", biz.id).order("created_at", { ascending: false });
+  const box = $("soLista");
+  if (error) { box.innerHTML = '<div class="mu err"></div>'; box.firstChild.textContent = sinRed(error) ? "Sin internet: los sorteos se ven cuando vuelva la conexión." : errMsg(error); return }
+  sorteos = data || [];
+  const r = sorteos.length ? await sb.from("sorteo_participantes").select("*").eq("business_id", biz.id).in("sorteo_id", sorteos.map(s => s.id)).order("created_at") : { data: [] };
+  participantes = r.data || [];
+  pintaSorteos();
+}
+function pintaSorteos() {
+  const box = $("soLista"); box.innerHTML = "";
+  if (!sorteos.length) { box.innerHTML = '<div class="mu">Todavía no hiciste sorteos.</div>'; return }
+  sorteos.forEach(so => {
+    const ps = participantes.filter(p => p.sorteo_id === so.id);
+    const d = document.createElement("div"); d.className = "susc sorteo";
+    const c = document.createElement("div"); c.className = "t-c"; c.textContent = so.titulo + " ";
+    c.appendChild(pill(so.ganador ? "Sorteado" : plural(ps.length, "participante"), so.ganador ? "off" : "ok")); d.appendChild(c);
+    if (so.premio) { const p = document.createElement("div"); p.className = "t-d"; p.textContent = "Premio: " + so.premio; d.appendChild(p) }
+    const x = document.createElement("div"); x.className = "t-x";
+    x.appendChild(delBtn(async () => {
+      if (!await ask("¿Borrar el sorteo " + so.titulo + "?")) return;
+      const { error } = await sb.from("sorteos").delete().eq("id", so.id);
+      if (error) return aviso(errMsg(error));
+      cargarSorteos();
+    }, "Borrar sorteo")); d.appendChild(x);
+    const ac = document.createElement("div"); ac.className = "t-a";
+    const btn = (txt, fn, on) => { const b = document.createElement("button"); b.type = "button"; b.className = "chip" + (on ? " on" : " camb"); b.textContent = txt; b.onclick = fn; ac.appendChild(b); return b };
+    if (so.ganador) {
+      const g = document.createElement("div"); g.className = "t-c"; g.style.marginTop = "8px"; g.textContent = "🏆 Ganó " + so.ganador; d.appendChild(g);
+      const wa = waLink(so.ganador_tel, `¡Hola ${so.ganador}! Ganaste el ${so.titulo} de ${biz.name}${so.premio ? ": " + so.premio : ""}. ¡Felicitaciones! Pasá a retirarlo cuando quieras.`);
+      if (wa) btn("Avisarle por WhatsApp", () => window.open(wa, "_blank", "noopener"), true);
+    } else {
+      if (ps.length) { const l = document.createElement("div"); l.className = "t-d"; l.textContent = ps.map(p => p.cliente).join(", "); d.appendChild(l) }
+      const f = document.createElement("div"); f.className = "t-2"; f.style.marginTop = "8px";
+      const n = document.createElement("input"); n.maxLength = 80; n.placeholder = "Nombre"; n.setAttribute("aria-label", "Nombre del participante");
+      const t = document.createElement("input"); t.type = "tel"; t.inputMode = "tel"; t.maxLength = 30; t.placeholder = "WhatsApp"; t.setAttribute("aria-label", "WhatsApp del participante");
+      f.append(n, t); d.appendChild(f);
+      btn("+ Anotar", async () => {
+        const cliente = n.value.trim(); if (!cliente) return n.focus();
+        if (ps.some(p => claveCli(p) === claveCli({ cliente, telefono: t.value }))) return aviso(cliente + " ya está anotado.");
+        const { error } = await sb.from("sorteo_participantes").insert({ sorteo_id: so.id, business_id: biz.id, cliente, telefono: t.value.trim() });
+        if (error) return aviso(errMsg(error));
+        cargarSorteos();
+      });
+      btn("Sumar clientes del mes", () => sumarDelMes(so, ps));
+      if (ps.length >= 2) btn("Sortear", () => sortear(so, ps), true);
+    }
+    d.appendChild(ac); box.appendChild(d);
+  });
+}
+// Suma a los clientes atendidos en los últimos 30 días que todavía no están anotados.
+async function sumarDelMes(so, ps) {
+  const { data, error } = await sb.from("turnos").select("cliente,telefono,day,estado").eq("business_id", biz.id).eq("estado", "atendido").gte("day", sumarDia(hoy(), -30));
+  if (error) return aviso(errMsg(error));
+  const ya = new Set(ps.map(claveCli)), nuevos = [];
+  (data || []).forEach(t => { const k = claveCli(t); if (!ya.has(k)) { ya.add(k); nuevos.push({ sorteo_id: so.id, business_id: biz.id, cliente: t.cliente, telefono: t.telefono || "" }) } });
+  if (!nuevos.length) return aviso("No hay clientes nuevos del último mes para sumar.");
+  const r = await sb.from("sorteo_participantes").insert(nuevos);
+  if (r.error) return aviso(errMsg(r.error));
+  toast("Se sumaron " + plural(nuevos.length, "cliente")); cargarSorteos();
+}
+async function sortear(so, ps) {
+  if (!await ask("¿Sortear " + (so.premio || so.titulo) + " entre " + ps.length + " participantes?")) return;
+  const r = new Uint32Array(1); crypto.getRandomValues(r);
+  const g = ps[r[0] % ps.length];
+  const { error } = await sb.from("sorteos").update({ ganador: g.cliente, ganador_tel: g.telefono || "", sorteado_at: new Date().toISOString() }).eq("id", so.id);
+  if (error) return aviso(errMsg(error));
+  await cargarSorteos(); aviso("🎉 ¡Ganó " + g.cliente + "!");
+}
+async function nuevoSorteo() {
+  const titulo = $("soTit").value.trim(), premio = $("soPremio").value.trim();
+  if (!titulo) { $("soTit").focus(); return say("soMsg", "Ponele un nombre al sorteo.", true) }
+  const { error } = await sb.from("sorteos").insert({ business_id: biz.id, titulo, premio });
+  if (error) return say("soMsg", errMsg(error), true);
+  $("soTit").value = ""; $("soPremio").value = ""; say("soMsg", "✓ Sorteo creado: anotá a los que participan"); cargarSorteos();
+}
+
+// Ajustes: planes para clientes y tienda online
+function pintaPlanes() {
+  $("plWrap").hidden = !biz.turnos;
+  if (!biz.turnos) return;
+  const box = $("plLista"); box.innerHTML = "";
+  if (!planes.length) box.innerHTML = '<div class="mu">Todavía no armaste planes.</div>';
+  planes.forEach(p => {
+    const r = document.createElement("div"); r.className = "item";
+    const name = document.createElement("span"); name.className = "name"; name.textContent = p.nombre + " ";
+    name.appendChild(pill(fmt(p.precio) + " · " + p.dias + " días · " + (p.cortes ? plural(p.cortes, "corte") : "ilimitado"), p.activo === false ? "off" : ""));
+    const tog = document.createElement("button"); tog.type = "button"; tog.className = "chip camb"; tog.textContent = p.activo === false ? "Activar" : "Pausar";
+    tog.onclick = async () => { const { error } = await sb.from("planes").update({ activo: p.activo === false }).eq("id", p.id); if (error) return aviso(errMsg(error)); reloadRefs() };
+    r.append(name, tog, delBtn(async () => {
+      if (!await ask("¿Borrar el plan " + p.nombre + "? Las suscripciones que ya vendiste siguen igual.")) return;
+      const { error } = await sb.from("planes").delete().eq("id", p.id);
+      if (error) return aviso(errMsg(error));
+      reloadRefs();
+    }, "Borrar plan"));
+    box.appendChild(r);
+  });
+  // Tienda
+  $("tiOn").checked = !!biz.tienda; $("tiWa").value = biz.tienda_whatsapp || ""; $("tiWa").placeholder = TEL_EJ[paisBiz()];
+  const tp = $("tiProds"); tp.innerHTML = "";
+  if (!catalog.length) tp.innerHTML = '<div class="mu">Cargá tus productos en Productos (por ejemplo: remeras, perfumes, ceras).</div>';
+  catalog.forEach(p => {
+    const l = document.createElement("label"); const c = document.createElement("input"); c.type = "checkbox"; c.checked = !!p.en_tienda; c.dataset.id = p.id;
+    const s = document.createElement("small"); s.textContent = fmt(p.price) + (p.stock !== null && p.stock !== undefined ? " · " + fmtStock(p) : "");
+    l.append(c, document.createTextNode(p.name), s); tp.appendChild(l);
+  });
+  const ok = !!(biz.tienda && biz.reservas_slug);
+  $("tiLink").hidden = !ok;
+  if (ok) {
+    const url = new URL("../tienda/?n=" + biz.reservas_slug, location.href).href;
+    $("tiUrl").textContent = url.replace(/^https?:\/\//, ""); $("tiAbrir").href = url;
+    $("tiCompartir").href = "https://wa.me/?text=" + encodeURIComponent("Mirá lo que vendemos en " + biz.name + " y pedí desde acá: " + url);
+  }
+}
+function wireClientes() {
+  $("sNueva").onclick = () => abrirSusc(null);
+  $("sCancelar").onclick = () => { $("sForm").hidden = true };
+  $("sGuardar").onclick = guardarSusc;
+  dateField("sdesde", "date", resumenSusc);
+  $("scli").onchange = () => { const tel = conocidos && conocidos[$("scli").value.trim()]; if (tel && !$("stel").value) $("stel").value = tel };
+  $("soAdd").onclick = nuevoSorteo;
+  $("plAdd").onclick = async () => {
+    const nombre = $("plNom").value.trim(), precio = parseFloat($("plPrecio").value), dias = parseInt($("plDias").value), co = $("plCortes").value.trim(), cortes = co === "" ? null : parseInt(co);
+    if (!nombre) { $("plNom").focus(); return say("plMsg", "Ponele un nombre al plan.", true) }
+    if (!(precio >= 0)) return say("plMsg", "Escribí el precio.", true);
+    if (!(dias >= 1 && dias <= 366)) return say("plMsg", "Los días van de 1 a 366.", true);
+    if (cortes !== null && !(cortes >= 1 && cortes <= 100)) return say("plMsg", "Los cortes van de 1 a 100, o dejalo vacío para ilimitados.", true);
+    const { error } = await sb.from("planes").insert({ business_id: biz.id, nombre, precio, dias, cortes });
+    if (error) return say("plMsg", errMsg(error), true);
+    $("plNom").value = ""; $("plPrecio").value = ""; $("plCortes").value = ""; say("plMsg", "✓ Plan agregado"); reloadRefs();
+  };
+  $("tiGuardar").onclick = async () => {
+    const on = $("tiOn").checked, wa = $("tiWa").value.trim();
+    if (on && wa.replace(/\D/g, "").length < 8) { $("tiWa").focus(); return say("tiMsg", "Escribí el WhatsApp donde te llegan los pedidos.", true) }
+    const marcados = [...$("tiProds").querySelectorAll("input")];
+    const si = marcados.filter(c => c.checked).map(c => c.dataset.id), no = marcados.filter(c => !c.checked).map(c => c.dataset.id);
+    if (on && !si.length) return say("tiMsg", "Elegí al menos un producto para la tienda.", true);
+    const cambios = { tienda: on, tienda_whatsapp: wa };
+    if (on && !biz.reservas_slug) cambios.reservas_slug = slugDe(biz.name);
+    $("tiGuardar").disabled = true;
+    let { error } = await sb.from("businesses").update(cambios).eq("id", biz.id);
+    if (!error && si.length) ({ error } = await sb.from("products").update({ en_tienda: true }).eq("business_id", biz.id).in("id", si));
+    if (!error && no.length) ({ error } = await sb.from("products").update({ en_tienda: false }).eq("business_id", biz.id).in("id", no));
+    $("tiGuardar").disabled = false;
+    if (error) return say("tiMsg", /reservas_slug|duplicate|unique/i.test(error.message || "") && !/column/i.test(error.message || "") ? "El link con el nombre de tu negocio ya lo usa otro. Elegí uno en Turnos online, abajo." : errMsg(error), true);
+    say("tiMsg", on ? "✓ Guardado: tu tienda ya funciona" : "✓ Guardado"); reloadRefs();
+  };
+  $("tiCopiar").onclick = async () => { const u = new URL("../tienda/?n=" + biz.reservas_slug, location.href).href; try { await navigator.clipboard.writeText(u); toast("Link copiado") } catch (e) { aviso(u) } };
 }
 
 // ---------------------------------------------------------------
@@ -1686,7 +2013,7 @@ function pintarBal() {
 let punit = "Unidad";
 function renderSettings() {
   mColor = colorValido(biz.color) ? biz.color : null; mLogo = biz.logo || null; $("mFondo").value = biz.fondo || "auto"; pintaMarcaCfg();
-  $("cbiz").value = biz.name; $("cpais").value = paisBiz(); $("pie").value = biz.ticket_footer || ""; $("cfiado").checked = !!biz.fiado; $("cturnos").checked = !!biz.turnos; $("cnotas").checked = !!biz.notas; pintaReservas(); pintaPelu();
+  $("cbiz").value = biz.name; $("cpais").value = paisBiz(); $("pie").value = biz.ticket_footer || ""; $("cfiado").checked = !!biz.fiado; $("cturnos").checked = !!biz.turnos; $("cnotas").checked = !!biz.notas; pintaReservas(); pintaPelu(); pintaPlanes();
   chips($("anchos"), ["58 mm", "80 mm"], () => anchoTxt, v => { anchoTxt = v; store.set("ancho", v); aplicarAncho() });
   if (!isMgr()) return;
   // Locales
@@ -1937,7 +2264,7 @@ async function leerImport(file) {
   const box = $("pimpRes"); box.textContent = "Leyendo " + file.name + "…"; importar = null;
   let res;
   try {
-    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=39");
+    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=41");
     res = armarProductos(await leerPlanilla(file));
   } catch (e) {
     box.innerHTML = ""; const d = document.createElement("div"); d.className = "imp-err";
@@ -2084,7 +2411,7 @@ function refresh() {
   else if (tab === "prov") cargarProv();
   else if (tab === "apertura") cargarAper();
   else if (tab === "balance") cargarBal();
-  else if (tab === "turnos") cargarTurnos();
+  else if (tab === "turnos") abrirVistaT();
 }
 function goTab(t) {
   tab = t;
@@ -2234,7 +2561,7 @@ function wireOnce() {
     if (error) { $("cturnos").checked = !on; return aviso(errMsg(error)) }
     toast(on ? "Turnos activado: ya aparece la pestaña Turnos" : "Turnos desactivado"); reloadRefs();
   };
-  wireTurnos(); wireNotas(); wireReservas(); wirePelu();
+  wireTurnos(); wireNotas(); wireReservas(); wirePelu(); wireClientes();
   $("cnotas").onchange = async () => {
     const on = $("cnotas").checked;
     const { error } = await sb.from("businesses").update({ notas: on }).eq("id", biz.id);

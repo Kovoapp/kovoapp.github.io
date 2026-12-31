@@ -1,4 +1,4 @@
--- Peluquería: barberos, comentario al reservar, fidelización, turnos que se repiten y lista de espera.
+-- Peluquería: barberos, comentario al reservar (con uno o varios servicios), fidelización, turnos que se repiten y lista de espera.
 -- Necesita turnos.sql y reservas.sql. Se puede correr las veces que quieras.
 
 -- Barberos (o peluqueros, manicuras...): los carga el dueño en Ajustes → Turnos. No necesitan cuenta.
@@ -85,7 +85,8 @@ returns jsonb language sql stable security definer set search_path = public as $
     'servicios', coalesce((select jsonb_agg(jsonb_build_object('nombre', p.name, 'precio', p.price) order by p.name)
                            from products p where p.business_id = b.id and p.unit = 'u' and p.stock is null), '[]'::jsonb),
     'barberos', coalesce((select jsonb_agg(x.nombre order by x.position, x.created_at)
-                          from barberos x where x.business_id = b.id and x.activo), '[]'::jsonb))
+                          from barberos x where x.business_id = b.id and x.activo), '[]'::jsonb),
+    'varios', true) -- se puede elegir más de un servicio
   from businesses b where b.reservas and b.turnos and b.reservas_slug = lower(btrim(p_slug))
 $$;
 
@@ -104,7 +105,7 @@ create or replace function public.reservar_turno(p_slug text, p_day date, p_hora
 returns uuid language plpgsql volatile security definer set search_path = public as $$
 declare
   b businesses; h jsonb; ini int; fin int; dur int; ahora int; hoy date; ocupados int; tel text; id uuid; serv text := btrim(coalesce(p_servicio, '')); precio numeric;
-  barb text := btrim(coalesce(p_barbero, '')); nbarb int; quien text := ''; com text := left(btrim(coalesce(p_comentario, '')), 300);
+  barb text := btrim(coalesce(p_barbero, '')); nbarb int; nom text; uno numeric; quien text := ''; com text := left(btrim(coalesce(p_comentario, '')), 300);
 begin
   select * into b from businesses where reservas and turnos and reservas_slug = lower(btrim(p_slug));
   if b.id is null then raise exception 'reserva_cerrada'; end if;
@@ -120,9 +121,15 @@ begin
      or (ini - reservas_min(h->>'desde')) % dur <> 0 then raise exception 'reserva_horario'; end if;
   ahora := extract(hour from now() at time zone zona_de(b.pais))::int * 60 + extract(minute from now() at time zone zona_de(b.pais))::int;
   if p_day = hoy and ini <= ahora then raise exception 'reserva_horario'; end if;
+  -- Uno o varios servicios ("Corte + Barba"): cada uno tiene que existir, y el precio es la suma.
   if serv <> '' then
-    select p.price into precio from products p where p.business_id = b.id and p.unit = 'u' and p.stock is null and p.name = serv;
-    if not found then raise exception 'reserva_servicio'; end if;
+    precio := 0;
+    if array_length(string_to_array(serv, ' + '), 1) > 6 then raise exception 'reserva_servicio'; end if;
+    foreach nom in array string_to_array(serv, ' + ') loop
+      select p.price into uno from products p where p.business_id = b.id and p.unit = 'u' and p.stock is null and p.name = btrim(nom);
+      if not found then raise exception 'reserva_servicio'; end if;
+      precio := precio + uno;
+    end loop;
   end if;
   select count(*) into nbarb from barberos x where x.business_id = b.id and x.activo;
   if barb <> '' and not exists (select 1 from barberos x where x.business_id = b.id and x.activo and x.nombre = barb) then raise exception 'reserva_barbero'; end if;
