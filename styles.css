@@ -306,3 +306,10 @@ textarea:focus{outline:none;border-color:var(--ac);box-shadow:0 0 0 3px var(--ac
 .marca-prev{width:56px;height:56px}
 #ticket .tlogo{display:block;max-width:40mm;max-height:22mm;margin:0 auto 2mm;object-fit:contain}
 .r-logo{display:block;width:72px;height:72px;object-fit:contain;margin:0 auto 10px;border-radius:16px;background:#fff}
+
+/* Instalar Kovo */
+.inst-btn{margin-top:12px}
+.note.inst-aviso{margin:0 0 14px;background:var(--ac2);color:var(--tx);display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.note.inst-aviso[hidden]{display:none}
+.note.inst-aviso span{flex:1 1 220px}
+.inst-pasos{margin:10px 0;padding-left:22px;line-height:1.5}.inst-pasos li{margin-bottom:6px}
