@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="../app/styles.css?v=42">
+<link rel="stylesheet" href="../app/styles.css?v=44">
 <style>
   main{padding-bottom:40px}
   .r-head{padding:18px 2px 6px}
@@ -45,6 +45,10 @@
       <div class="mu" id="rServAyuda" hidden style="margin:-4px 0 8px">Podés elegir más de uno.</div>
       <div class="row" id="rServ"></div>
       <div class="cobro" id="rServTot" hidden style="margin-top:10px"></div>
+    </div>
+    <div class="card r-serv" id="rLocCard" hidden>
+      <h2 class="sect" id="rLocTit">2. ¿A qué local vas?</h2>
+      <div class="row" id="rLoc"></div>
     </div>
     <div class="card r-serv" id="rBarbCard" hidden>
       <h2 class="sect" id="rBarbTit">2. ¿Con quién?</h2>
@@ -83,8 +87,8 @@
   <p class="r-pie">Turnos con <a href="../">Kovo</a></p>
 </main>
 <script>
-  if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="../app/js/memoria.js?v=42"><\/script><script src="../app/js/demo.js?v=42"><\/script>');
+  if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="../app/js/memoria.js?v=44"><\/script><script src="../app/js/demo.js?v=44"><\/script>');
 </script>
-<script type="module" src="turno.js?v=42"></script>
+<script type="module" src="turno.js?v=44"></script>
 </body>
 </html>

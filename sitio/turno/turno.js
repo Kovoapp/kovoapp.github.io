@@ -18,6 +18,7 @@ const ERR = {
   reserva_sin_telefono: "Escribí tu WhatsApp, por ejemplo 3329 412345.",
   reserva_muchos: "Ya tenés dos turnos pedidos con este WhatsApp. Si necesitás otro, consultá con el negocio.",
   reserva_servicio: "Ese servicio ya no está disponible. Elegí otro.",
+  reserva_local: "Elegí a qué local vas.",
   reserva_barbero: "Esa persona ya no da turnos por acá. Elegí otra.",
   espera_ya: "Ya estás anotado en la lista de espera de ese día.",
   espera_llena: "La lista de espera de ese día está llena. Probá con otro día.",
@@ -31,7 +32,10 @@ let sb, info, servs = [], barbero = "", dia = null, hora = null, pide = 0, ocup 
 const servicio = () => servs.join(" + ");
 const total = () => servs.reduce((a, n) => a + Number((info.servicios.find(s => s.nombre === n) || {}).precio || 0), 0);
 const nuevo = () => !!info && Array.isArray(info.barberos);
-const barbs = () => (info && info.barberos) || [];
+// Con más de un local, el cliente elige uno y solo ve los barberos de ese local.
+const locales = () => (info && info.locales) || [];
+let localSel = null;
+const barbs = () => ((info && info.barberos) || []).filter(n => !localSel || !info.barb_local || !info.barb_local[n] || info.barb_local[n] === localSel);
 
 function chip(txt, on, fn, sub) {
   const b = document.createElement("button"); b.type = "button"; b.className = "chip" + (on ? " on" : ""); b.textContent = txt;
@@ -47,6 +51,13 @@ function pintaServicios() {
   }, fmt(s.precio))));
   const t = $("rServTot"); t.hidden = !(info.varios && servs.length);
   t.textContent = servs.length > 1 ? servs.length + " servicios · total " + fmt(total()) : "Total " + fmt(total());
+}
+function pintaLocales() {
+  const box = $("rLoc"); box.innerHTML = "";
+  locales().forEach(l => box.appendChild(chip(l.nombre, localSel === l.id, () => {
+    localSel = l.id; if (barbero && !barbs().includes(barbero)) barbero = ""; hora = null;
+    pintaLocales(); pintaBarberos(); $("rBarbCard").hidden = !barbs().length; pintaHoras();
+  })));
 }
 function pintaBarberos() {
   const box = $("rBarb"); box.innerHTML = "";
@@ -80,23 +91,26 @@ function pintaHoras() {
   const libres = [];
   for (let m = aMin(h.desde); m + h.minutos <= aMin(h.hasta); m += h.minutos) {
     if (dia === iso(ahora) && m <= min) continue;
-    const pisa = ocup.filter(o => aMin(o.hora) < m + h.minutos && m < aMin(o.hora) + o.minutos);
+    const pisa = ocup.filter(o => (!localSel || !o.shop_id || o.shop_id === localSel) && aMin(o.hora) < m + h.minutos && m < aMin(o.hora) + o.minutos);
     if (pisa.length >= (bs.length || h.lugares || 1)) continue;
     if (bs.length && !bs.some(b => (!barbero || b === barbero) && !pisa.some(o => o.atiende === b))) continue;
     libres.push(aHora(m));
   }
-  $("rEspera").hidden = !(nuevo() && !libres.length);
+  // La lista de espera siempre está a mano: si el día está lleno o si ningún horario le sirve.
+  $("rEspera").hidden = !nuevo();
+  if ($("rEsperaBtn").hidden === false) $("rEsperaTxt").textContent = libres.length ? ESPERA_LIBRE : ESPERA_TXT;
   if (!libres.length) { box.innerHTML = '<div class="mu"></div>'; box.firstChild.textContent = barbero ? barbero + " no tiene horarios libres este día. Probá con otro día o con otra persona." : "No quedan horarios libres este día. Probá con otro."; resumen(); return }
   libres.forEach(x => box.appendChild(chip(x, hora === x, () => { hora = x; cargarHorasPinta(); resumen() })));
   resumen();
 }
 function cargarHorasPinta() { [...$("rHoras").children].forEach(b => { const on = b.textContent === hora; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)) }) }
 function resumen() {
-  $("rResumen").textContent = dia && hora ? largo(dia).replace(/^./, c => c.toUpperCase()) + " a las " + hora + (servs.length ? " · " + servicio() + " · " + fmt(total()) : "") + (barbero ? " · con " + barbero : "") : "Elegí día y horario";
+  $("rResumen").textContent = dia && hora ? largo(dia).replace(/^./, c => c.toUpperCase()) + " a las " + hora + (servs.length ? " · " + servicio() + " · " + fmt(total()) : "") + (barbero ? " · con " + barbero : "") + (localSel ? " · " + (locales().find(l => l.id === localSel) || {}).nombre : "") : "Elegí día y horario";
 }
 async function confirmar() {
   const cliente = $("rCli").value.trim(), tel = $("rTel").value.trim(), msg = $("rMsg");
   const di = t => { msg.classList.add("err"); msg.textContent = t };
+  if (locales().length && !localSel) return di("Elegí a qué local vas.");
   if (info.servicios.length && !servs.length) return di("Elegí qué te querés hacer.");
   if (!dia || !hora) return di("Elegí el día y el horario.");
   if (!cliente) { $("rCli").focus(); return di(ERR.reserva_sin_nombre) }
@@ -104,6 +118,7 @@ async function confirmar() {
   $("rOk").disabled = true; msg.textContent = "";
   const args = { p_slug: slug, p_day: dia, p_hora: hora, p_servicio: servicio(), p_cliente: cliente, p_telefono: tel };
   if (nuevo()) Object.assign(args, { p_barbero: barbero, p_comentario: $("rCom").value.trim() });
+  if (info && Array.isArray(info.locales)) args.p_local = localSel;
   const { error } = await sb.rpc("reservar_turno", args);
   $("rOk").disabled = false;
   if (error) { di(errTxt(error)); if (/ocupado|horario/.test(error.message || "")) { hora = null; cargarHoras() } return }
@@ -114,6 +129,7 @@ async function confirmar() {
   window.scrollTo({ top: 0 });
 }
 
+const ESPERA_LIBRE = "¿Ninguno de estos horarios te sirve? Anotate en la lista de espera: si se libera otro, el negocio te avisa por WhatsApp.";
 const ESPERA_TXT = "¿No hay lugar? Anotate en la lista de espera: si alguien cancela, el negocio te avisa por WhatsApp.";
 function esperaDeNuevo() { $("rEsperaTxt").textContent = ESPERA_TXT; $("rEsperaBtn").hidden = false }
 // Lista de espera: con el día lleno, deja nombre y WhatsApp para que el negocio le avise si se libera un lugar.
@@ -125,7 +141,7 @@ async function anotarEspera() {
     $(!cliente ? "rCli" : "rTel").focus(); return di(!cliente ? ERR.reserva_sin_nombre : ERR.reserva_sin_telefono);
   }
   $("rEsperaBtn").disabled = true; msg.textContent = "";
-  const nota = [barbero && "Con " + barbero, servicio(), $("rCom").value.trim()].filter(Boolean).join(" · ");
+  const nota = [localSel && (locales().find(l => l.id === localSel) || {}).nombre, barbero && "Con " + barbero, servicio(), $("rCom").value.trim()].filter(Boolean).join(" · ");
   const { error } = await sb.rpc("anotar_espera", { p_slug: slug, p_day: dia, p_cliente: cliente, p_telefono: tel, p_nota: nota });
   $("rEsperaBtn").disabled = false;
   if (error) return di(errTxt(error));
@@ -155,12 +171,14 @@ async function boot() {
   const hayServ = info.servicios.length > 0, hayBarb = barbs().length > 0;
   let paso = 0;
   $("rServCard").hidden = !hayServ; if (hayServ) paso++;
+  const hayLoc = locales().length > 1;
+  $("rLocCard").hidden = !hayLoc; if (hayLoc) $("rLocTit").textContent = ++paso + ". ¿A qué local vas?";
   $("rBarbCard").hidden = !hayBarb; if (hayBarb) $("rBarbTit").textContent = ++paso + ". ¿Con quién?";
   $("rDiaTit").textContent = ++paso + ". Elegí el día y la hora";
   $("rDatTit").textContent = ++paso + ". Tus datos";
   document.querySelector("label[for=rCom]").hidden = $("rCom").hidden = !nuevo();
   $("rServAyuda").hidden = !info.varios;
-  pintaBarberos();
+  pintaLocales(); pintaBarberos();
   $("rHoraTit").textContent = "Horarios libres";
   pintaServicios();
   dia = dias()[0] || null; pintaDias(); if (dia) cargarHoras();

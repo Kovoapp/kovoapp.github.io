@@ -197,7 +197,7 @@ function pintaSRubro() {
   const p = sRubro === "peluqueria";
   $$("#srubro button").forEach(b => { const on = b.dataset.r === sRubro; b.classList.toggle("on", on); b.setAttribute("aria-checked", on) });
   $("srubroTxt").textContent = p ? "Peluquerías, barberías y estética: agenda de turnos, turnos online y la caja." : "Kiosco, almacén, dietética, verdulería, carnicería y otros negocios que venden productos.";
-  $("sname").placeholder = p ? "Ej: Peluquería Sofi" : "Ej: Dietética La Cumbre";
+  $("sname").placeholder = p ? "Ej: Peluquería Sofi" : "Ej: Almacén La Esquina";
   $("swholeRow").hidden = p; if (p) $("swhole").checked = false;
 }
 $$("#srubro button").forEach(b => b.onclick = () => { sRubro = b.dataset.r; store.set("rubro", sRubro); pintaSRubro() });
@@ -752,7 +752,11 @@ const diaLargo = iso => { const t = new Date(iso + "T12:00:00").toLocaleDateStri
 function sumarDia(iso, n) { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") }
 const diaTurnos = () => isoF("tfecha") || hoy();
 const cuandoTxt = day => day === hoy() ? "hoy" : day === sumarDia(hoy(), 1) ? "mañana" : "el " + diaLargo(day).toLowerCase();
-const barbActivos = () => barberos.filter(b => b.activo !== false);
+const barbActivos = (loc) => barberos.filter(b => b.activo !== false && (!loc || !b.shop_id || b.shop_id === loc));
+// Negocios con más de un local: cada turno y cada barbero es de un local (sin local = de todos).
+const multiLocal = () => retailShops().length > 1;
+let tLocFiltro = store.get("tLocFiltro", ""), tLoc = null;
+const enLocal = (t, loc) => !loc || !t.shop_id || t.shop_id === loc;
 const barbDe = nombre => nombre && barberos.find(b => b.nombre === nombre);
 // Fidelización: el mismo cliente por su WhatsApp (los últimos 8 números) o, si no tiene, por el nombre.
 const fide = () => (biz && biz.fidelidad && num(biz.fidelidad.visitas) >= 2) ? biz.fidelidad : null;
@@ -764,7 +768,8 @@ async function cargarTurnos() {
     sb.from("turnos").select("*").eq("business_id", biz.id).eq("day", dia).order("hora"),
     sb.from("espera").select("*").eq("business_id", biz.id).eq("day", dia).order("created_at"),
     fide() && !visitas ? cargarVisitas() : null,
-    planes.length ? leerSusc() : null
+    planes.length ? leerSusc() : null,
+    rescates ? null : cargarRescates()
   ]);
   if (n !== tPide) return; // mientras tanto se pidió otro día
   espera = (e && !e.error && e.data) || [];
@@ -799,12 +804,21 @@ function pedirTurnos() { clearTimeout(tTimer); visitas = null; tTimer = setTimeo
 
 function pill(txt, cls) { const p = document.createElement("span"); p.className = "pill" + (cls ? " " + cls : ""); p.textContent = txt; return p }
 function pintaFiltro() {
-  const box = $("tBarb"), l = barbActivos();
+  const lb = $("tLoc"), ls = retailShops();
+  if (tLocFiltro && !ls.some(x => x.id === tLocFiltro)) tLocFiltro = "";
+  lb.hidden = !multiLocal(); lb.innerHTML = "";
+  if (multiLocal()) ["", ...ls.map(x => x.id)].forEach(v => {
+    const n = turnos.filter(t => t.estado !== "no_vino" && enLocal(t, v)).length;
+    const b = document.createElement("button"); b.type = "button"; b.className = "chip" + (tLocFiltro === v ? " on" : ""); b.textContent = (v ? shopName(v) : "Todos los locales") + (n ? " · " + n : "");
+    b.setAttribute("aria-pressed", String(tLocFiltro === v));
+    b.onclick = () => { tLocFiltro = v; store.set("tLocFiltro", v); tFiltro = ""; pintaTurnos() }; lb.appendChild(b);
+  });
+  const box = $("tBarb"), l = barbActivos(multiLocal() ? tLocFiltro : "");
   box.hidden = l.length < 2; box.innerHTML = "";
   if (tFiltro && !l.some(b => b.nombre === tFiltro)) tFiltro = "";
   if (box.hidden) return;
   ["", ...l.map(b => b.nombre)].forEach(v => {
-    const n = turnos.filter(t => t.estado !== "no_vino" && (!v || t.atiende === v)).length;
+    const n = turnos.filter(t => t.estado !== "no_vino" && enLocal(t, multiLocal() ? tLocFiltro : "") && (!v || t.atiende === v)).length;
     const b = document.createElement("button"); b.type = "button"; b.className = "chip" + (tFiltro === v ? " on" : ""); b.textContent = (v || "Todos") + (n ? " · " + n : "");
     b.setAttribute("aria-pressed", String(tFiltro === v));
     b.onclick = () => { tFiltro = v; store.set("tFiltro", v); pintaTurnos() }; box.appendChild(b);
@@ -813,10 +827,10 @@ function pintaFiltro() {
 function pintaTurnos(err) {
   const box = $("tLista"), dia = diaTurnos(); box.innerHTML = "";
   pintaFiltro();
-  const lista = turnos.filter(t => !tFiltro || t.atiende === tFiltro);
+  const lista = turnos.filter(t => (!tFiltro || t.atiende === tFiltro) && enLocal(t, multiLocal() ? tLocFiltro : ""));
   const vivos = lista.filter(t => t.estado !== "no_vino"), at = lista.filter(t => t.estado === "atendido");
   const prev = vivos.reduce((a, t) => a + num(t.precio), 0);
-  $("tRes").textContent = err || diaLargo(dia) + (dia === hoy() ? " (hoy)" : "") + (tFiltro ? " · " + tFiltro : "") + (lista.length ? " · " + plural(vivos.length, "turno") + (at.length ? " · " + at.length + (at.length === 1 ? " atendido" : " atendidos") : "") + (prev ? " · previsto " + fmt(prev) : "") : "");
+  $("tRes").textContent = err || diaLargo(dia) + (dia === hoy() ? " (hoy)" : "") + (multiLocal() && tLocFiltro ? " · " + shopName(tLocFiltro) : "") + (tFiltro ? " · " + tFiltro : "") + (lista.length ? " · " + plural(vivos.length, "turno") + (at.length ? " · " + at.length + (at.length === 1 ? " atendido" : " atendidos") : "") + (prev ? " · previsto " + fmt(prev) : "") : "");
   $("tRes").classList.toggle("err", !!err);
   // El día del corte gratis, arriba de la agenda: a quién le toca el regalo.
   const regalos = fide() && visitas ? lista.filter(t => t.estado === "pendiente" && tocaPremio(t)) : [];
@@ -833,6 +847,7 @@ function pintaTurnos(err) {
     const pills = [];
     if (t.origen === "online") pills.push(pill("Online", "online"));
     if (t.serie) pills.push(pill("↻ Se repite", "serie"));
+    if (t.de_espera) pills.push(pill("Rescatado", "gift"));
     if (t.estado !== "pendiente") pills.push(pill(t.estado === "atendido" ? "Atendido" : "No vino", t.estado === "no_vino" ? "no" : ""));
     else if (t.confirmado) pills.push(pill("✓ Confirmó", "ok"));
     else if (t.avisado) pills.push(pill("Recordado", "off"));
@@ -847,7 +862,7 @@ function pintaTurnos(err) {
     }
     pills.forEach(p => { c.appendChild(p); c.appendChild(document.createTextNode(" ")) });
     info.appendChild(c);
-    const det = [t.servicio, t.atiende && "con " + t.atiende, t.precio !== null && t.precio !== undefined && fmt(t.precio)].filter(Boolean).join(" · ");
+    const det = [multiLocal() && !tLocFiltro && t.shop_id && shops.some(x => x.id === t.shop_id) && shopName(t.shop_id), t.servicio, t.atiende && "con " + t.atiende, t.precio !== null && t.precio !== undefined && fmt(t.precio)].filter(Boolean).join(" · ");
     if (det) { const e = document.createElement("div"); e.className = "t-d"; e.textContent = det; info.appendChild(e) }
     if (t.nota) { const e = document.createElement("div"); e.className = "t-d"; e.textContent = "💬 " + t.nota; info.appendChild(e) }
     // Un turno online le cae al barbero sin que nadie le avise: un toque y le llega por WhatsApp.
@@ -899,7 +914,7 @@ async function borrarTurno(t) {
 // Se liberó un lugar (borraron un turno o no vino): si hay gente en la lista de espera, avisa.
 function seLibero(t) {
   if (t.day < hoy()) return;
-  libre = { day: t.day, hora: t.hora, atiende: t.atiende || "" };
+  libre = { day: t.day, hora: t.hora, atiende: t.atiende || "", shop_id: t.shop_id || null };
 }
 // El país del negocio. Sin la columna en la base (o un negocio viejo), es Argentina.
 const PAISES = { AR: "Argentina", UY: "Uruguay", ES: "España" };
@@ -940,8 +955,12 @@ function waBarbero(t) {
 
 // Elegir quién atiende: con barberos cargados, botones; si no, se escribe.
 let tAt = "";
+function pintaLocalTurno() {
+  $("tLocWrap").hidden = !multiLocal();
+  if (multiLocal()) chips($("tLocChips"), retailShops().map(x => x.id), () => tLoc, v => { tLoc = v; if (tAt && !barbActivos(tLoc).some(b => b.nombre === tAt)) tAt = ""; pintaAtiende() }, shopName);
+}
 function pintaAtiende() {
-  const l = barbActivos().map(b => b.nombre), box = $("tatChips"), conChips = l.length > 0 && (!tAt || l.includes(tAt));
+  const l = barbActivos(multiLocal() ? tLoc : "").map(b => b.nombre), box = $("tatChips"), conChips = l.length > 0 && (!tAt || l.includes(tAt));
   box.hidden = !conChips; $("tatiende").hidden = conChips;
   $("tatLbl").innerHTML = conChips ? "¿Con quién? <span class=\"opt\">(opcional)</span>" : "Atiende <span class=\"opt\">(opcional)</span>";
   $("tatiende").value = tAt;
@@ -959,6 +978,9 @@ async function abrirTurno(t, desde) {
   if (!$("tdur").value) $("tdur").value = "30";
   $("tcli").value = t ? t.cliente : desde ? desde.cliente : ""; $("ttel").value = t ? t.telefono : desde ? desde.telefono : ""; $("tserv").value = t ? t.servicio : "";
   $("tprecio").value = t && t.precio !== null ? num(t.precio) : "";
+  const ls = retailShops();
+  tLoc = (t && ls.some(x => x.id === t.shop_id) && t.shop_id) || (libre && desde && ls.some(x => x.id === libre.shop_id) && libre.shop_id) || (ls.some(x => x.id === tLocFiltro) && tLocFiltro) || (ls.some(x => x.id === local) && local) || (ls[0] || {}).id || null;
+  pintaLocalTurno();
   tAt = t ? t.atiende : desde && libre ? libre.atiende : tFiltro; pintaAtiende();
   $("tnota").value = t ? t.nota : desde ? desde.nota || "" : "";
   $("trepWrap").hidden = !!t; $("trep").value = "0"; $("tveces").hidden = true;
@@ -986,11 +1008,13 @@ async function guardarTurno() {
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)) return say("tMsg", "Elegí la hora.", true);
   if (precio !== null && !(precio >= 0)) return say("tMsg", "El precio tiene que ser un número.", true);
   const row = { day, hora, minutos, cliente, telefono: $("ttel").value.trim(), servicio: $("tserv").value.trim(), precio, atiende: $("tatiende").value.trim(), nota: $("tnota").value.trim() };
+  if (multiLocal()) row.shop_id = tLoc;
+  if (tDesdeEspera) row.de_espera = true;
   if (tEdit) { row.estado = tEstado; if (tEstado === "pendiente" && tEdit.suscripcion_id) row.suscripcion_id = null; if (tEstado !== tEdit.estado) visitas = null; if (tEstado === "no_vino" && tEdit.estado === "pendiente") seLibero(tEdit) }
   // Avisa si se pisa con otro turno de la misma persona que atiende.
   const ese = day === diaTurnos() ? { data: turnos } : await sb.from("turnos").select("*").eq("business_id", biz.id).eq("day", day);
   const ini = aMin(hora), fin = ini + minutos;
-  const choca = (ese.data || []).find(x => (!tEdit || x.id !== tEdit.id) && x.estado !== "no_vino" && (x.atiende || "") === row.atiende && aMin(x.hora) < fin && ini < aMin(x.hora) + num(x.minutos));
+  const choca = (ese.data || []).find(x => (!tEdit || x.id !== tEdit.id) && x.estado !== "no_vino" && (x.atiende || "") === row.atiende && (!multiLocal() || row.atiende || enLocal(x, row.shop_id)) && aMin(x.hora) < fin && ini < aMin(x.hora) + num(x.minutos));
   if (choca && !await ask(`Se pisa con el turno de ${choca.cliente} (${choca.hora} a ${finTurno(choca)}${choca.atiende ? ", con " + choca.atiende : ""}). ¿Guardarlo igual?`)) return;
   // Turnos que se repiten: el mismo día y hora cada tantas semanas.
   const cada = tEdit ? 0 : parseInt($("trep").value) || 0, veces = cada ? parseInt($("tveces").value) || 6 : 1;
@@ -1004,18 +1028,35 @@ async function guardarTurno() {
   if (conocidos && (!conocidos[cliente] || row.telefono)) conocidos[cliente] = row.telefono;
   visitas = null;
   // Si vino de la lista de espera, ya no está esperando.
-  if (tDesdeEspera) { await sb.from("espera").delete().eq("id", tDesdeEspera.id); if (libre && libre.day === day && libre.hora === hora) libre = null }
+  if (tDesdeEspera) { await sb.from("espera").delete().eq("id", tDesdeEspera.id); if (libre && libre.day === day && libre.hora === hora) libre = null; rescates = null }
   const nuevo = !tEdit, cambioBarbero = nuevo || tEdit.atiende !== row.atiende || tEdit.day !== day || tEdit.hora !== hora;
   $("tForm").hidden = true;
-  toast(tEdit ? "Turno guardado" : cada ? `Turno anotado: ${cliente}, cada ${cada === 1 ? "semana" : cada + " semanas"} (${veces} turnos, hasta el ${toAR(sumarDia(day, 7 * cada * (veces - 1))).slice(0, 5)})` : "Turno anotado: " + cliente + ", " + toAR(day).slice(0, 5) + " a las " + hora);
+  const rescate = !!tDesdeEspera;
+  toast(rescate ? "🎉 ¡Corte rescatado con la lista de espera!" : tEdit ? "Turno guardado" : cada ? `Turno anotado: ${cliente}, cada ${cada === 1 ? "semana" : cada + " semanas"} (${veces} turnos, hasta el ${toAR(sumarDia(day, 7 * cada * (veces - 1))).slice(0, 5)})` : "Turno anotado: " + cliente + ", " + toAR(day).slice(0, 5) + " a las " + hora);
   tEdit = null; tDesdeEspera = null; setF("tfecha", day); cargarTurnos(); window.scrollTo({ top: 0, behavior: "smooth" });
   // Le avisa al barbero que tiene un turno nuevo.
   const wb = cambioBarbero && waBarbero(row);
   if (wb && await ask("¿Le avisás a " + row.atiende + " por WhatsApp que tiene este turno?")) window.open(wb, "_blank", "noopener");
 }
 
+// Cortes rescatados con la lista de espera este mes: turnos que se le dieron a alguien que esperaba.
+let rescates = null;
+async function cargarRescates() {
+  const ini = hoy().slice(0, 8) + "01", y = +ini.slice(0, 4), m = +ini.slice(5, 7);
+  const finMes = m === 12 ? (y + 1) + "-01-01" : y + "-" + String(m + 1).padStart(2, "0") + "-01";
+  const { data, error } = await sb.from("turnos").select("id,precio,estado,day").eq("business_id", biz.id).eq("de_espera", true).gte("day", ini);
+  if (error) { rescates = { n: 0, plata: 0 }; return }
+  const l = (data || []).filter(t => t.day < finMes && t.estado !== "no_vino");
+  rescates = { n: l.length, plata: l.reduce((a, t) => a + num(t.precio), 0) };
+}
+function pintaRescate() {
+  const r = rescates, el = $("eRescate");
+  el.hidden = !r || !r.n;
+  if (r && r.n) el.textContent = "🎉 Este mes rescataste " + (r.n === 1 ? "1 corte" : r.n + " cortes") + " con la lista de espera" + (r.plata ? " (" + fmt(r.plata) + ")" : "") + ".";
+}
 // Lista de espera del día
 function pintaEspera() {
+  pintaRescate();
   const dia = diaTurnos(), pasado = dia < hoy();
   $("eCard").hidden = !biz.turnos || (pasado && !espera.length);
   $("eCant").hidden = !espera.length; $("eCant").textContent = espera.length;
@@ -1085,7 +1126,9 @@ function precioServ() {
 }
 // Cobrar un turno: lleva el servicio a Vender y, al anotar la venta, el turno queda atendido.
 function cobrarTurno(t) {
-  turnoCobro = t; suscCobro = null; goTab("venta");
+  turnoCobro = t; suscCobro = null;
+  if (t.shop_id && activeShops().some(x => x.id === t.shop_id) && local !== t.shop_id) { local = t.shop_id; renderLocales(); onLocal(true) }
+  goTab("venta");
   const ps = servDe(t.servicio).map(n => catalog.find(x => x.unit !== "kg" && x.name.toLowerCase() === n.toLowerCase()));
   const suma = ps.reduce((a, p) => a + (p ? num(p.price) : 0), 0);
   cart = [];
@@ -1137,9 +1180,14 @@ function pintaPelu() {
     const r = document.createElement("div"); r.className = "item";
     const name = document.createElement("span"); name.className = "name"; name.textContent = b.nombre + " ";
     name.appendChild(pill(b.telefono ? "WhatsApp " + b.telefono : "Sin WhatsApp", b.telefono ? "" : "off"));
+    if (multiLocal()) { name.appendChild(document.createTextNode(" ")); name.appendChild(pill(b.shop_id && shops.some(x => x.id === b.shop_id) ? shopName(b.shop_id) : "Todos los locales", "off")) }
     const tel = document.createElement("button"); tel.type = "button"; tel.className = "chip camb"; tel.textContent = "WhatsApp";
     tel.onclick = async () => { const v = await ask("WhatsApp de " + b.nombre + " (para avisarle de sus turnos)", "text", b.telefono); if (v !== null) updBarbero(b, { telefono: v.trim() }) };
-    r.append(name, tel, delBtn(async () => {
+    const loc = document.createElement("select"); loc.setAttribute("aria-label", "Local de " + b.nombre); loc.className = "b-loc";
+    [["", "Todos los locales"], ...retailShops().map(x => [x.id, x.name])].forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; loc.appendChild(o) });
+    loc.value = b.shop_id || ""; loc.hidden = !multiLocal();
+    loc.onchange = () => updBarbero(b, { shop_id: loc.value || null });
+    r.append(name, tel, loc, delBtn(async () => {
       if (!await ask("¿Sacar a " + b.nombre + "? Sus turnos quedan en la agenda.")) return;
       const { error } = await sb.from("barberos").delete().eq("id", b.id);
       if (error) return aviso(errMsg(error));
@@ -1147,6 +1195,10 @@ function pintaPelu() {
     }, "Sacar a " + b.nombre));
     box.appendChild(r);
   });
+  $("bLocWrap").hidden = !multiLocal();
+  const bl = $("bLocal"), antes = bl.value; bl.innerHTML = "";
+  [["", "Todos los locales"], ...retailShops().map(x => [x.id, x.name])].forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; bl.appendChild(o) });
+  bl.value = [...bl.options].some(o => o.value === antes) ? antes : "";
   // Los servicios típicos que todavía no están en Productos.
   const tiene = new Set(catalog.map(p => p.name.trim().toLowerCase())), faltan = TIPICOS.filter(n => !tiene.has(n.toLowerCase()));
   const st = $("sTip"); st.innerHTML = "";
@@ -1171,7 +1223,9 @@ function wirePelu() {
     if (!nombre) { $("bNom").focus(); return say("bMsg", "Escribí el nombre.", true) }
     if (barberos.some(b => b.nombre.toLowerCase() === nombre.toLowerCase())) return say("bMsg", "Ya hay alguien con ese nombre.", true);
     $("bAdd").disabled = true;
-    const { error } = await sb.from("barberos").insert({ business_id: biz.id, nombre, telefono, position: barberos.length + 1 });
+    const fila = { business_id: biz.id, nombre, telefono, position: barberos.length + 1 };
+    if (multiLocal() && $("bLocal").value) fila.shop_id = $("bLocal").value;
+    const { error } = await sb.from("barberos").insert(fila);
     $("bAdd").disabled = false;
     if (error) return say("bMsg", /duplicate|unique/i.test(error.message || "") ? "Ya hay alguien con ese nombre." : errMsg(error), true);
     $("bNom").value = ""; $("bTel").value = ""; say("bMsg", "✓ " + nombre + " agregado"); reloadRefs();
@@ -2265,7 +2319,7 @@ async function leerImport(file) {
   const box = $("pimpRes"); box.textContent = "Leyendo " + file.name + "…"; importar = null;
   let res;
   try {
-    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=42");
+    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=44");
     res = armarProductos(await leerPlanilla(file));
   } catch (e) {
     box.innerHTML = ""; const d = document.createElement("div"); d.className = "imp-err";
@@ -2406,6 +2460,9 @@ function pintaRubro() {
   $("turnosCfg").hidden = !p || !isMgr();
   $("fiadoCfg").hidden = (p && !biz.fiado) || !isMgr();
   $("crubro").value = p ? "peluqueria" : "comercio";
+  // Los ejemplos de los campos, según el rubro.
+  $("pn").placeholder = p ? "Ej: Cera para peinar" : "Ej: Gaseosa 1,5 L";
+  $("nNueva").placeholder = p ? "Ej: pedir shampoo" : "Ej: pedir pan";
 }
 function refresh() {
   if (tab === "resumen") cargarResumen();
@@ -2620,8 +2677,9 @@ function wireOnce() {
   $("aumOk").onclick = aumentar;
   $("pimpPick").onclick = () => $("pimpFile").click();
   $("pimpFile").onchange = () => { const f = $("pimpFile").files[0]; $("pimpFile").value = ""; if (f) leerImport(f) };
-  $("pimpModelo").onclick = () => downloadCsv("productos-kovo.csv", [["Nombre", "Precio", "Costo", "Código", "Stock", "Unidad"],
-    ["Almendras peladas", 12000, 8500, "", 5, "kg"], ["Yerba 1 kg", 3200, 2300, "7790000000017", 24, "u"]]);
+  $("pimpModelo").onclick = () => downloadCsv("productos-kovo.csv", [["Nombre", "Precio", "Costo", "Código", "Stock", "Unidad"]].concat(esPelu()
+    ? [["Corte", 8000, "", "", "", "u"], ["Cera para peinar", 6500, 4000, "7790000000017", 12, "u"]]
+    : [["Queso cremoso", 12000, 8500, "", 5, "kg"], ["Gaseosa 1,5 L", 3200, 2300, "7790000000017", 24, "u"]]));
   $("sugBtn").onclick = enviarSugerencia;
   $("padd").onclick = async () => {
     const name = $("pn").value.trim(), price = parseFloat($("pp").value), code = $("pc").value.trim(), st = $("ps").value.trim(), co = $("pco").value.trim();
