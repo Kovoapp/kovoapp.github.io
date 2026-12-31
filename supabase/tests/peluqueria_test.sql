@@ -99,3 +99,24 @@ reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000ba03');
 select pg_temp.check((select count(*) from espera) = 0, 'otro negocio no ve la lista de espera');
 reset role;
+
+-- Más de un local: el cliente elige el local y cada barbero atiende en el suyo.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000ba01');
+select id as centro from shops where business_id = :'b_id' and name = 'Centro' \gset
+insert into shops (business_id, name, position) values (:'b_id', 'Norte', 5) returning id as norte \gset
+update barberos set shop_id = :'centro' where nombre = 'Juan';
+update barberos set shop_id = :'norte' where nombre = 'Pedro';
+select pg_temp.falla(format($$update barberos set shop_id = %L where nombre = 'Juan'$$, gen_random_uuid()), 'violates', 'un barbero solo puede ser de un local del negocio');
+reset role;
+select pg_temp.as_anon();
+select pg_temp.check(jsonb_array_length(public.reservas_info('barberia-sur')->'locales') = 2 and public.reservas_info('barberia-sur')->'barb_local'->>'Pedro' = :'norte', 'el link muestra los dos locales y de qué local es cada barbero');
+select pg_temp.falla($$select public.reservar_turno('barberia-sur', pg_temp.dia() + 7, '09:00', '', 'Loc', '3329000020', '', '', null)$$, 'reserva_local', 'con dos locales hay que elegir uno');
+select public.reservar_turno('barberia-sur', pg_temp.dia() + 7, '09:00', '', 'Norte 1', '3329000021', '', '', :'norte') as n1 \gset
+select pg_temp.falla(format($$select public.reservar_turno('barberia-sur', pg_temp.dia() + 7, '09:00', '', 'Norte 2', '3329000022', '', '', %L)$$, :'norte'), 'reserva_ocupado', 'en Norte solo atiende Pedro: no entra otro a la misma hora');
+select public.reservar_turno('barberia-sur', pg_temp.dia() + 7, '09:00', '', 'Centro 1', '3329000023', '', '', :'centro') as c1 \gset
+select pg_temp.falla(format($$select public.reservar_turno('barberia-sur', pg_temp.dia() + 7, '09:30', '', 'X', '3329000024', 'Juan', '', %L)$$, :'norte'), 'reserva_barbero', 'Juan no atiende en Norte');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000ba01');
+select pg_temp.check((select shop_id = :'norte' and atiende = 'Pedro' from turnos where id = :'n1') and (select shop_id = :'centro' and atiende = 'Juan' from turnos where id = :'c1'), 'cada turno queda en su local, con su barbero');
+select pg_temp.falla(format($$update turnos set shop_id = %L where id = %L$$, gen_random_uuid(), :'n1'), 'violates', 'un turno no puede ser de un local de otro negocio');
+reset role;
