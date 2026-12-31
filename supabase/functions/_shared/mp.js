@@ -161,15 +161,14 @@ async function aplicar(mp, db, pre, cuota) {
     method: "POST",
     body: { p_business: pre.external_reference, p_preapproval: pre.id, p_status: pre.status, p_next: pre.next_payment_date || null },
   });
-  // Precio de lanzamiento: solo el primer mes. Cobrada la primera cuota, la suscripción pasa al precio normal.
+  // Precio del primer mes (de lanzamiento o con descuento): cobrada la primera cuota, la suscripción pasa al precio normal.
   let precio;
   const cobradas = Number((pre.summarized && pre.summarized.charged_quantity) || 0);
   if (ok && pre.status === "authorized" && (cobradas >= 1 || (cuota && cuota.status === "processed"))) {
-    const [biz] = await db(`/rest/v1/businesses?id=eq.${encodeURIComponent(pre.external_reference)}&select=intro_price`);
-    const [cfg] = await db("/rest/v1/platform_settings?id=eq.1&select=regular_price");
-    if (biz && biz.intro_price && cfg) {
-      precio = Number(cfg.regular_price);
-      await mp(`/preapproval/${encodeURIComponent(pre.id)}`, { method: "PUT", body: { auto_recurring: { transaction_amount: precio, currency_id: "ARS" } } });
+    const [biz] = await db(`/rest/v1/businesses?id=eq.${encodeURIComponent(pre.external_reference)}&select=intro_price,pais`);
+    if (biz && biz.intro_price) {
+      precio = Number(await db("/rest/v1/rpc/precio_normal", { method: "POST", body: { b: pre.external_reference } }));
+      await mp(`/preapproval/${encodeURIComponent(pre.id)}`, { method: "PUT", body: { auto_recurring: { transaction_amount: precio, currency_id: MONEDA[biz.pais] || "ARS" } } });
       await db("/rest/v1/rpc/mp_set_price", { method: "POST", body: { p_business: pre.external_reference, p_price: precio } });
     }
   }

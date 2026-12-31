@@ -42,6 +42,8 @@ const t1 = await tabs();
 check(t1[0] === "Turnos" && t1[1] === "Cobrar", "la peluquería arranca en Turnos, y Vender se llama Cobrar: " + t1.join(","));
 await page.click("#cfg");
 check(await page.inputValue("#crubro") === "peluqueria" && await page.isVisible("#turnosCfg") && await page.isHidden("#fiadoCfg"), "en Ajustes ve Turnos y no ve Fiado");
+await page.waitForFunction(() => document.getElementById("planDetalle").textContent.includes("$"));
+check((await page.textContent("#planDetalle")).includes("$60.000 el primer mes y después $80.000"), "la peluquería ve su precio: $60.000 el primer mes y después $80.000");
 
 // 2. La pasa a Comercio
 await page.selectOption("#crubro", "comercio");
@@ -64,6 +66,9 @@ check(await p2.getAttribute('#srubro [data-r="comercio"]', "aria-checked") === "
 await p2.fill("#sname", "Kiosco Sol"); await p2.fill("#sshops input", "Centro"); await p2.click("#screate");
 await p2.waitForSelector("#venta:not([hidden])");
 check(await p2.isHidden("#tabTurnos"), "el comercio no ve la pestaña Turnos");
+await p2.click("#cfg");
+await p2.waitForFunction(() => document.getElementById("planDetalle").textContent.includes("$"));
+check(!(await p2.textContent("#planDetalle")).includes("80.000"), "el comercio sigue con su precio");
 
 check(errors.length === 0, "sin errores en la página" + (errors.length ? ": " + errors.join(" | ") : ""));
 await browser.close(); server.close();

@@ -7,7 +7,7 @@ const check = (ok, msg) => { console.log((ok ? "ok   " : "FAIL ") + msg); if (!o
 const env = { SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "sb_secret_x", MP_ACCESS_TOKEN: "TEST-123" };
 
 const B = "11111111-2222-3333-4444-555555555555";
-function falso({ rol = "owner", trial = Date.now() + 5 * 864e5, pre = {}, cuota = {}, intro = false, preId = "pre-9", pago = {} } = {}) {
+function falso({ rol = "owner", trial = Date.now() + 5 * 864e5, pre = {}, cuota = {}, intro = false, preId = "pre-9", pago = {}, pais = "AR", normal = 18000 } = {}) {
   const calls = [];
   const biz = { id: "b1", name: "Dietética Ana", trial_ends_at: new Date(trial).toISOString(), mp_preapproval_id: preId, mp_status: "authorized" };
   const fetch = async (url, opts = {}) => {
@@ -16,7 +16,8 @@ function falso({ rol = "owner", trial = Date.now() + 5 * 864e5, pre = {}, cuota 
     const ok = j => ({ ok: true, status: 200, text: async () => JSON.stringify(j) });
     if (url.endsWith("/auth/v1/user")) return opts.headers.Authorization === "Bearer buena" ? ok({ id: "u1", email: "ana@a.com" }) : { ok: false, status: 401, text: async () => "{}" };
     if (url.endsWith("/rpc/my_role")) return ok(rol);
-    if (url.includes("/rest/v1/businesses?")) return ok([{ ...biz, intro_price: intro }]);
+    if (url.includes("/rest/v1/businesses?")) return ok([{ ...biz, intro_price: intro, pais }]);
+    if (url.endsWith("/rpc/precio_normal")) return ok(normal);
     if (url.includes("/rest/v1/platform_settings?")) return ok([{ regular_price: 18000 }]);
     if (url.endsWith("/rpc/mp_set_price")) return ok(null);
     if (url.endsWith("/rpc/subscription_price")) return ok(15000);
@@ -143,5 +144,11 @@ const llamado = (calls, fin) => calls.find(c => c.url.endsWith(fin));
   f = falso({ intro: false, pre: { summarized: { charged_quantity: 3 } } });
   await procesarAviso({ env, fetch: f.fetch, url: "https://x/functions/v1/mp-webhook", body: { type: "subscription_preapproval", data: { id: "pre-1" } } });
   check(!f.calls.some(c => c.method === "PUT"), "a quien ya paga el precio normal no le cambia nada");
+}
+{ // Peluquería en Uruguay: primer mes $U 3.000 y después el precio normal, en pesos uruguayos
+  const f = falso({ intro: true, cuota: { status: "processed" }, pais: "UY", normal: 4000 });
+  await procesarAviso({ env: { ...env, MP_ACCESS_TOKEN_UY: "tok-uy" }, fetch: f.fetch, url: "https://x/functions/v1/mp-webhook?pais=UY&type=subscription_authorized_payment&data.id=77", body: {} });
+  const put = f.calls.find(c => c.method === "PUT");
+  check(put && put.body.auto_recurring.transaction_amount === 4000 && put.body.auto_recurring.currency_id === "UYU", "en Uruguay, cobrado el primer mes pasa a $U 4.000 en pesos uruguayos");
 }
 if (fails.length) { console.error(fails.length + " prueba(s) fallaron"); process.exit(1) }

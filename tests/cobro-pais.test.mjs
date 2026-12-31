@@ -8,9 +8,9 @@ const check = (ok, msg) => { console.log((ok ? "ok   " : "FAIL ") + msg); if (!o
 const env = { SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "sb_secret_x", MP_ACCESS_TOKEN: "AR-TOKEN", MP_ACCESS_TOKEN_UY: "UY-TOKEN", PADDLE_API_KEY: "pdl_test", PADDLE_PRODUCT_ID: "pro_kovo" };
 const B = "11111111-2222-3333-4444-555555555555";
 
-function falso({ pais = "UY", cobro = null, precio = 600, trial = Date.now() + 5 * 864e5, sub = {}, tx = {} } = {}) {
+function falso({ pais = "UY", cobro = null, precio = 600, trial = Date.now() + 5 * 864e5, sub = {}, tx = {}, intro = false, preId = "sub-1" } = {}) {
   const calls = [];
-  const biz = { id: B, name: "Pelu Flor", trial_ends_at: new Date(trial).toISOString(), mp_preapproval_id: "sub-1", mp_status: "authorized", pais, cobro_pais: cobro };
+  const biz = { id: B, name: "Pelu Flor", trial_ends_at: new Date(trial).toISOString(), mp_preapproval_id: preId, mp_status: "authorized", pais, cobro_pais: cobro, intro_price: intro };
   const fetch = async (url, opts = {}) => {
     const body = opts.body ? JSON.parse(opts.body) : null;
     calls.push({ url, method: opts.method || "GET", body, headers: opts.headers });
@@ -19,7 +19,8 @@ function falso({ pais = "UY", cobro = null, precio = 600, trial = Date.now() + 5
     if (url.endsWith("/rpc/my_role")) return ok("owner");
     if (url.includes("/rest/v1/businesses?")) return ok([biz]);
     if (url.endsWith("/rpc/subscription_price")) return ok(precio);
-    if (/\/rpc\/(mp_attach|mp_apply|mp_pay_month)$/.test(url)) return ok(true);
+    if (/\/rpc\/(mp_attach|mp_apply|mp_pay_month|mp_set_price)$/.test(url)) return ok(true);
+    if (url.endsWith("/rpc/precio_normal")) return ok(125);
     if (url === "https://api.mercadopago.com/preapproval") return ok({ id: "pre-uy", init_point: "https://mp.uy/pre-uy" });
     if (url === "https://api.mercadopago.com/checkout/preferences") return ok({ id: "pref-uy", init_point: "https://mp.uy/pref" });
     if (url.includes("api.mercadopago.com/preapproval/")) return ok({ id: "pre-uy", status: "authorized", external_reference: B, next_payment_date: "2027-01-20T10:00:00.000-03:00", summarized: { charged_quantity: 0 } });
@@ -102,6 +103,19 @@ const pide = (f, action) => crearSuscripcion({ env, fetch: f.fetch, authHeader: 
   f = falso({ pais: "ES" });
   out = await procesarAvisoPaddle({ env, fetch: f.fetch, body: { event_type: "customer.created", data: {} } });
   check(out.body.ignorado === "customer.created" && !llamado(f.calls, "/rpc/mp_apply"), "los avisos que no importan se ignoran");
+}
+{ // Peluquería en España: primer mes 100 € y después 125 €
+  let f = falso({ pais: "ES", intro: true, preId: "sub_1", tx: { details: { totals: { total: "10000" } } } });
+  let out = await procesarAvisoPaddle({ env, fetch: f.fetch, body: { event_type: "transaction.completed", data: { id: "txn_1" } } });
+  const patch = f.calls.find(c => c.method === "PATCH");
+  check(patch && patch.url.endsWith("/subscriptions/sub_1") && patch.body.items[0].price.unit_price.amount === "12500" && patch.body.proration_billing_mode === "do_not_bill", "cobrado el primer mes, la suscripción de Paddle pasa a 125 € sin cobrar nada extra");
+  check(llamado(f.calls, "/rpc/mp_set_price").body.p_price === 125 && out.body.precio === 125, "y lo anota en el negocio");
+  f = falso({ pais: "ES", intro: true, preId: "sub_1", tx: { details: { totals: { total: "0" } } } });
+  await procesarAvisoPaddle({ env, fetch: f.fetch, body: { event_type: "transaction.completed", data: { id: "txn_1" } } });
+  check(!f.calls.some(c => c.method === "PATCH"), "el aviso de la prueba gratis (sin cobro) no cambia el precio");
+  f = falso({ pais: "ES", intro: false, preId: "sub_1" });
+  await procesarAvisoPaddle({ env, fetch: f.fetch, body: { event_type: "transaction.completed", data: { id: "txn_1" } } });
+  check(!f.calls.some(c => c.method === "PATCH"), "a quien ya paga el precio normal no le cambia nada");
 }
 { // Firma de Paddle
   const sec = "pdl_ntfset_prueba", raw = '{"event_type":"x"}', t = Math.floor(Date.now() / 1000);

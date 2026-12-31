@@ -318,13 +318,14 @@ function pintaPlan() {
 }
 async function renderPlan() {
   if (role !== "owner") return;
-  const [{ data: precio }, { data: cfg }] = await Promise.all([sb.rpc("subscription_price", { b: biz.id }), sb.from("platform_settings").select("regular_price").eq("id", 1).single()]);
+  const [{ data: precio }, { data: cfg }, rn] = await Promise.all([sb.rpc("subscription_price", { b: biz.id }), sb.from("platform_settings").select("regular_price").eq("id", 1).single(), sb.rpc("precio_normal", { b: biz.id })]);
   const pais = paisBiz(), prov = proveedor();
   // El precio en la moneda del país: pesos argentinos, pesos uruguayos o euros.
   const pesos = n => { const t = Number(n || 0).toLocaleString("es-AR"); return pais === "ES" ? t + " €" : pais === "UY" ? "$U " + t : "$" + t };
-  const normal = pais === "AR" && cfg ? Number(cfg.regular_price) : Number(precio);
-  // Precio de lanzamiento (solo en Argentina): el primer mes, después el precio normal.
-  const lanzamiento = pais !== "AR" ? false : biz.mp_status === "authorized" ? biz.intro_price : Number(precio) < normal;
+  // El precio de todos los meses. Si la base todavía no tiene precio_normal, como antes.
+  const normal = rn && !rn.error && rn.data != null ? Number(rn.data) : pais === "AR" && cfg ? Number(cfg.regular_price) : Number(precio);
+  // Primer mes más barato (lanzamiento en Argentina, o el descuento de peluquerías): después, el precio normal.
+  const lanzamiento = pais !== "AR" && !esPelu() ? false : biz.mp_status === "authorized" ? biz.intro_price : Number(precio) < normal;
   $("planEmailTit").textContent = "Email de tu cuenta de " + prov;
   $("planBtn").textContent = "Suscribirme con " + prov;
   $("planMesTxt").textContent = pais === "ES" ? "¿Preferís no suscribirte? Pagá de a un mes con tarjeta. Cada mes lo pagás vos."
@@ -2150,7 +2151,8 @@ async function cargarAdmin() {
   $("adminStats").textContent = `${pl(uc.data ?? 0, "usuario", "usuarios")} · ${pl(negocios.length, "negocio", "negocios")} · ${activos} pagando`;
   adminNegocios = negocios;
   const { data: ps } = await sb.from("platform_settings").select("*").eq("id", 1).single();
-  if (ps) { $("admSlots").value = ps.founder_slots; $("admFounder").value = ps.founder_price; $("admRegular").value = ps.regular_price; $("admUy").value = ps.price_uy ?? ""; $("admEs").value = ps.price_es ?? "" }
+  if (ps) { $("admSlots").value = ps.founder_slots; $("admFounder").value = ps.founder_price; $("admRegular").value = ps.regular_price; $("admUy").value = ps.price_uy ?? ""; $("admEs").value = ps.price_es ?? "";
+    [["admPAr", "pelu_ar"], ["admPAr1", "pelu_ar_1"], ["admPUy", "pelu_uy"], ["admPUy1", "pelu_uy_1"], ["admPEs", "pelu_es"], ["admPEs1", "pelu_es_1"]].forEach(([i, c]) => $(i).value = ps[c] ?? "") }
   const box = $("adminCodes"); box.innerHTML = "";
   (cs.data || []).forEach(sc => {
     const r = document.createElement("div"); r.className = "item";
@@ -2319,7 +2321,7 @@ async function leerImport(file) {
   const box = $("pimpRes"); box.textContent = "Leyendo " + file.name + "…"; importar = null;
   let res;
   try {
-    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=44");
+    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=45");
     res = armarProductos(await leerPlanilla(file));
   } catch (e) {
     box.innerHTML = ""; const d = document.createElement("div"); d.className = "imp-err";
@@ -2653,6 +2655,12 @@ function wireOnce() {
     const v = { founder_slots: parseInt($("admSlots").value), founder_price: parseFloat($("admFounder").value), regular_price: parseFloat($("admRegular").value) };
     if (!(v.founder_slots >= 0 && v.founder_price > 0 && v.regular_price > 0)) return aviso("Revisá los precios.");
     // Los precios de Uruguay y España van solo si la base ya los tiene (supabase/cobro-pais.sql).
+    const pel = ["admPAr", "admPAr1", "admPUy", "admPUy1", "admPEs", "admPEs1"], col = ["pelu_ar", "pelu_ar_1", "pelu_uy", "pelu_uy_1", "pelu_es", "pelu_es_1"];
+    if (pel.some(i => $(i).value !== "")) {
+      pel.forEach((i, k) => v[col[k]] = parseFloat($(i).value));
+      if (!col.every(c => v[c] > 0)) return aviso("Revisá los precios de peluquería: completá los seis.");
+      if (v.pelu_ar_1 > v.pelu_ar || v.pelu_uy_1 > v.pelu_uy || v.pelu_es_1 > v.pelu_es) return aviso("En peluquería, el primer mes no puede costar más que el precio normal.");
+    }
     if ($("admUy").value !== "" || $("admEs").value !== "") {
       v.price_uy = parseFloat($("admUy").value); v.price_es = parseFloat($("admEs").value);
       if (!(v.price_uy > 0 && v.price_es > 0)) return aviso("Revisá los precios de Uruguay y España.");

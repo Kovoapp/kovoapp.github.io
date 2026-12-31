@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=44">
+<link rel="stylesheet" href="styles.css?v=45">
 </head>
 <body>
 
@@ -154,8 +154,21 @@
       <div style="flex:1"><div class="mu">Uruguay (pesos uruguayos)</div><input id="admUy" type="number" inputmode="numeric"></div>
       <div style="flex:1"><div class="mu">España (euros)</div><input id="admEs" type="number" inputmode="decimal" step="0.01"></div>
     </div>
+    <h3 class="sect" style="margin-top:16px">Peluquerías</h3>
+    <div class="row" style="flex-wrap:nowrap;align-items:flex-end">
+      <div style="flex:1"><div class="mu">Argentina, por mes</div><input id="admPAr" type="number" inputmode="numeric"></div>
+      <div style="flex:1"><div class="mu">Primer mes</div><input id="admPAr1" type="number" inputmode="numeric"></div>
+    </div>
+    <div class="row" style="flex-wrap:nowrap;align-items:flex-end">
+      <div style="flex:1"><div class="mu">Uruguay, por mes</div><input id="admPUy" type="number" inputmode="numeric"></div>
+      <div style="flex:1"><div class="mu">Primer mes</div><input id="admPUy1" type="number" inputmode="numeric"></div>
+    </div>
+    <div class="row" style="flex-wrap:nowrap;align-items:flex-end">
+      <div style="flex:1"><div class="mu">España (€), por mes</div><input id="admPEs" type="number" inputmode="decimal" step="0.01"></div>
+      <div style="flex:1"><div class="mu">Primer mes</div><input id="admPEs1" type="number" inputmode="decimal" step="0.01"></div>
+    </div>
     <button type="button" class="btn sm" id="admPrecios" style="width:auto">Guardar precios</button>
-    <div class="mu">En Argentina, los primeros negocios que se suscriben pagan menos solo el primer mes. Después, todos pagan el precio normal. Uruguay y España tienen un precio fijo en su moneda.</div>
+    <div class="mu">En Argentina, los primeros negocios que se suscriben pagan menos solo el primer mes. Después, todos pagan el precio normal. Uruguay y España tienen un precio fijo en su moneda. Las peluquerías tienen su propio precio en cada país, con el primer mes más barato.</div>
   </div>
 </div>
 
@@ -736,8 +749,8 @@
 <div id="ticket"></div>
 <script>
   // Demo con datos de ejemplo (app/?demo): carga una base en memoria antes que la app.
-  if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="js/memoria.js?v=44"><\/script><script src="js/demo.js?v=44"><\/script>');
+  if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="js/memoria.js?v=45"><\/script><script src="js/demo.js?v=45"><\/script>');
 </script>
-<script type="module" src="js/app.js?v=44"></script>
+<script type="module" src="js/app.js?v=45"></script>
 </body>
 </html>
