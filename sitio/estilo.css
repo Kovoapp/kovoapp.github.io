@@ -204,3 +204,5 @@ footer .marca img{width:26px;height:26px;border-radius:8px}
 .legal mark{background:#ffe08a;padding:0 4px;border-radius:4px}
 footer .legales{margin-top:14px;gap:18px;font-size:13px}
 footer .legales a{font-weight:500;color:var(--mu)}
+.precio .pais-otro{margin-top:6px;font-size:14px;color:var(--mu)}
+.precio .pais-otro select{font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:8px;padding:2px 6px;min-height:0;width:auto}
