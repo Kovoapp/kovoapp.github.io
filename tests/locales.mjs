@@ -32,6 +32,7 @@ const abierto = p => p.evaluate(() => (window.__abierto || []).map(decodeURIComp
 
 const page = await nueva();
 await page.addInitScript(mock);
+await page.addInitScript(() => { window.__RUBRO_PRUEBA__ = "comercio" }); // negocio de comercio de antes
 await page.goto(base + "app/");
 await page.click("#tabSignup");
 await page.fill("#aemail", "fede@dos.com"); await page.fill("#apass", "clave1234"); await page.click("#authBtn");

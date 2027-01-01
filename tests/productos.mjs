@@ -26,6 +26,7 @@ const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
 const errors = []; page.on("pageerror", e => errors.push(e.message));
 await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
 await page.addInitScript(mock);
+await page.addInitScript(() => { window.__RUBRO_PRUEBA__ = "comercio" }); // negocio de comercio de antes
 await page.goto(base);
 const db = f => page.evaluate(f);
 const snap = async n => { if (shots) await page.screenshot({ path: `${shots}/${n}.png`, fullPage: true }) };

@@ -30,6 +30,7 @@ const nueva = async () => { const p = await browser.newPage({ viewport: { width:
 // 1. El negocio activa los turnos online en Ajustes
 const page = await nueva();
 await page.addInitScript(mock);
+await page.addInitScript(() => { window.__RUBRO_PRUEBA__ = "comercio" }); // negocio de comercio de antes
 await page.goto(base + "app/");
 await page.click("#tabSignup");
 await page.fill("#aemail", "sol@peluqueria.com"); await page.fill("#apass", "clave1234"); await page.click("#authBtn");

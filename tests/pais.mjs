@@ -26,6 +26,7 @@ const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
 const errors = []; page.on("pageerror", e => errors.push(e.message));
 await page.route(/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/, r => r.abort());
 await page.addInitScript(mock);
+await page.addInitScript(() => { window.__RUBRO_PRUEBA__ = "comercio" }); // negocio de comercio de antes
 const waDe = (tel) => page.evaluate(tel => {
   // Usa el mismo botón de la agenda: crea el link para un turno con ese teléfono.
   let u = null; const o = window.open; window.open = x => { u = x };
@@ -101,6 +102,7 @@ const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, ti
 const p2 = await ctx.newPage(); p2.on("pageerror", e => errors.push(e.message));
 await p2.route(/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/, r => r.abort());
 await p2.addInitScript(mock);
+await p2.addInitScript(() => { window.__RUBRO_PRUEBA__ = "comercio" }); // negocio de comercio de antes
 await p2.goto(base); await p2.click("#tabSignup");
 await p2.fill("#aemail", "kiosco@mvd.com"); await p2.fill("#apass", "clave1234"); await p2.click("#authBtn");
 await p2.waitForSelector("#screen-setup:not([hidden])");

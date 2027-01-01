@@ -3,30 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Kovo · La caja de tu negocio, en el celular</title>
-<meta name="description" content="Kovo convierte tu celular en la caja de tu negocio: ventas, escáner de códigos con la cámara, stock, caja diaria y balance del mes. Probá 7 días gratis.">
+<title>Agenda de turnos y caja para peluquerías desde el celular · Kovo</title>
+<meta name="description" content="Kovo es la agenda de turnos y la caja de tu peluquería en el celular: anotás los turnos, mandás el recordatorio por WhatsApp y cobrás el servicio en un toque. Probá 7 días gratis.">
 <link rel="canonical" href="https://appkovo.com/">
 <meta name="theme-color" content="#1b1f3b">
-<meta property="og:title" content="Kovo · La caja de tu negocio, en el celular">
-<meta property="og:description" content="Ventas, escáner con la cámara, stock, caja diaria y balance del mes. Probá 7 días gratis.">
-<meta property="og:image" content="https://appkovo.com/icons/icon-512.png?v=2">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://appkovo.com/">
+<meta property="og:title" content="Agenda de turnos y caja para peluquerías desde el celular · Kovo">
+<meta property="og:description" content="Kovo es la agenda de turnos y la caja de tu peluquería en el celular: anotás los turnos, mandás el recordatorio por WhatsApp y cobrás el servicio en un toque. Probá 7 días gratis.">
+<meta property="og:image" content="https://appkovo.com/img/rubro-peluqueria.jpg">
 <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
-<script>
-  // Los links de los mails (confirmar cuenta, recuperar contraseña) y la vuelta de Mercado Pago van a la caja.
-  if (/suscripcion=|access_token|type=recovery|error_description/.test(location.search + location.hash))
-    location.replace("app/" + location.search + location.hash);
-</script>
 <link rel="stylesheet" href="estilo.css?v=6">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareApplication","name":"Kovo","applicationCategory":"BusinessApplication","operatingSystem":"Web, Android, iOS","description":"Kovo es la agenda de turnos y la caja de tu peluquería en el celular: anotás los turnos, mandás el recordatorio por WhatsApp y cobrás el servicio en un toque. Probá 7 días gratis.","url":"https://appkovo.com/","offers":{"@type":"Offer","price":"80000","priceCurrency":"ARS"}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"¿Los clientes pueden sacar turno solos?","acceptedAnswer":{"@type":"Answer","text":"Sí. Activás los turnos online en Ajustes y Kovo te da un link para poner en tu Instagram o mandar por WhatsApp. El cliente elige el servicio, el día y un horario libre, y el turno aparece en tu agenda. Vos decidís qué días y en qué horario atendés."}},{"@type":"Question","name":"¿Puedo vender productos además de los servicios?","acceptedAnswer":{"@type":"Answer","text":"Sí. Cargás los servicios y los productos (shampoo, cera, tratamientos) con su precio, y llevás el stock de lo que vendés."}},{"@type":"Question","name":"¿Cómo se activan los turnos?","acceptedAnswer":{"@type":"Answer","text":"En Ajustes, tildás Usar turnos en este negocio. Aparece la pestaña Turnos para vos y para tu equipo."}},{"@type":"Question","name":"¿Tengo que instalar algo?","acceptedAnswer":{"@type":"Answer","text":"No. Kovo funciona desde el navegador del celular, la tablet o la compu. Si querés, lo agregás a la pantalla de inicio y se abre como una app."}},{"@type":"Question","name":"¿Cuánto cuesta?","acceptedAnswer":{"@type":"Answer","text":"En Argentina, $80.000 por mes, y el primer mes $60.000 (25% menos). Todo incluido, sin límite de barberos, locales ni cajeros. Tenés 7 días de prueba gratis."}},{"@type":"Question","name":"¿Puedo anotar lo que fío?","acceptedAnswer":{"@type":"Answer","text":"Sí. Activás el fiado en Ajustes: anotás a quién le fiaste, ves cuánto te debe cada cliente y anotás los pagos. Si no fiás, lo dejás apagado."}},{"@type":"Question","name":"¿Hace factura electrónica de ARCA?","acceptedAnswer":{"@type":"Answer","text":"Todavía no. Kovo anota las ventas e imprime tickets no fiscales."}}]}]}</script>
 </head>
 <body>
+<!-- Generado por tools/armar-rubros.mjs: cambiá los textos ahí, no acá. -->
 <header id="top">
   <div class="wrap nav">
-    <a class="marca" href="#"><img src="icons/logo.svg" alt="">Kovo</a>
-    <nav class="links"><a href="#funciones">Funciones</a><a href="#demo">Demo</a><a href="#rubros">Rubros</a><a href="#diferencias">Por qué Kovo</a><a href="guias/">Guías</a><a href="#precio">Precio</a><a href="#preguntas">Preguntas</a></nav>
+    <a class="marca" href="./"><img src="icons/logo.svg" alt="">Kovo</a>
+    <nav class="links"><a href="#resuelve">Qué resuelve</a><a href="#precio">Precio</a><a href="#preguntas">Preguntas</a></nav>
     <a class="btn sec" href="app/">Entrar</a>
   </div>
 </header>
@@ -34,181 +33,86 @@
 <main class="wrap">
   <section class="hero">
     <div>
-      <span class="chip">Para almacenes, kioscos, dietéticas, peluquerías y comercios</span>
-      <h1>Tu celular es la caja de tu negocio.</h1>
-      <p class="sub">Anotá cada venta, escaneá los códigos con la cámara, controlá el stock y cerrá la caja del día sin cuadernos ni planillas.</p>
+      <span class="chip">Kovo para peluquerías</span>
+      <h1>La agenda y la caja de tu peluquería, en el celular.</h1>
+      <p class="sub">Anotás cada turno con su servicio y quién lo atiende, le mandás el recordatorio por WhatsApp y lo cobrás en un toque.</p>
       <div class="ctas">
-        <a class="btn pri" href="app/?registro">Probá 7 días gratis</a>
-        <a class="btn sec" href="app/?demo">Ver la demo</a>
+        <a class="btn pri" href="app/?registro=peluqueria">Probá 7 días gratis</a>
+        <a class="btn sec" href="app/?demo=peluqueria">Ver la demo de peluquería</a>
       </div>
-      <p class="tranqui">La demo abre sin registrarte, con un negocio de ejemplo · La prueba es sin tarjeta y sin contrato</p>
+      <p class="tranqui">Sin tarjeta para la prueba · Sin contrato · Cancelás cuando quieras</p>
     </div>
-    <div class="tel"><img src="img/vender.jpg?v=2" alt="Pantalla de Kovo para anotar una venta: local, productos, total, medio de pago y vuelto" width="390" height="760"></div>
+    <div class="tel"><img src="img/rubro-peluqueria.jpg" alt="Agenda de turnos en Kovo de una peluquería: cortes, color y mechas del día con quién atiende cada uno" width="390" height="760"></div>
   </section>
 
-  <div class="franja">
-    <div class="ben"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M11 8v8M15 8v8M18 8v8"/></svg></div><h3>Escáner con la cámara</h3><p>Apuntás al código de barras y el producto se carga solo.</p></div>
-    <div class="ben"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h2"/></svg></div><h3>Caja del día al instante</h3><p>Efectivo, transferencia, QR y posnet, separados y sumados.</p></div>
-    <div class="ben"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg></div><h3>Varios locales</h3><p>Cada local con su caja, y todo junto cuando lo necesitás.</p></div>
-    <div class="ben"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2V2zM9 7h6M9 11h6M9 15h4"/></svg></div><h3>Tickets</h3><p>Imprimís el ticket con tu mensaje en la impresora térmica.</p></div>
-  </div>
-
-  <section id="demo" class="demo">
-    <div class="txt">
-      <span class="et">Sin registrarte</span>
-      <h2>Probalo ahora, con un negocio de ejemplo</h2>
-      <p>Abrí la demo y usala como si fuera tuya: anotá una venta, mirá el cierre de caja y el balance del mes, que ya tiene un mes de ventas cargado. No te pide email ni tarjeta, y nada de lo que hagas queda guardado.</p>
-      <a class="btn pri" href="app/?demo">Abrir la demo</a>
-      <p class="mu" style="margin-top:22px;font-size:15px">O probala con los productos de tu rubro:</p>
-      <div class="demo-rubros">
-        <a href="app/?demo=kiosco">Kiosco</a><a href="app/?demo=almacen">Almacén</a><a href="app/?demo=dietetica">Dietética</a><a href="app/?demo=verduleria">Verdulería</a><a href="app/?demo=carniceria">Carnicería</a><a href="app/?demo=peluqueria">Peluquería</a>
-      </div>
+  <section id="resuelve" class="mas">
+    <h2>Lo que Kovo resuelve en una peluquería</h2>
+    <div class="dolores">
+      <div class="ben"><h3>Turnos anotados en un cuaderno</h3><p>Ves la agenda del día con la hora, el cliente, el servicio y quién lo atiende. Si un turno se pisa con otro de la misma persona, Kovo te avisa antes de guardarlo.</p></div>
+      <div class="ben"><h3>Turnos por WhatsApp a toda hora</h3><p>Con los turnos online, tus clientes sacan turno solos desde un link, a cualquier hora: eligen el servicio, el día y un horario libre. No se pisan entre ellos y vos lo ves en la agenda.</p></div>
+      <div class="ben"><h3>Clientes que se olvidan del turno</h3><p>Con un toque le mandás el recordatorio por WhatsApp, ya escrito con el día y la hora. Si no vino, lo marcás y no cuenta en el día.</p></div>
+      <div class="ben"><h3>Cobrar sin hacer cuentas</h3><p>Tocás Cobrar en el turno y el servicio pasa a la caja con su precio. Cobrás en efectivo, transferencia o QR, y el turno queda atendido.</p></div>
     </div>
-    <a class="tel" href="app/?demo" aria-label="Abrir la demo"><img src="img/demo.jpg" alt="Cierre de caja en la demo de Kovo: vendido, cantidad de ventas, ticket promedio y lo más vendido" loading="lazy" width="390" height="760"></a>
-  </section>
-
-  <section id="funciones" class="bloque">
-    <div class="txt">
-      <h2>Vendé en segundos</h2>
-      <p>Elegís el local, cargás los productos o el total, marcás cómo te pagan y Kovo te calcula el vuelto.</p>
-      <ul>
-        <li>Buscás por nombre o escaneás el código</li>
-        <li>El stock se descuenta solo con cada venta</li>
-        <li>Si te equivocás, deshacés la venta y el stock vuelve</li>
-      </ul>
-    </div>
-    <img class="cap" src="img/cobrar.jpg?v=2" alt="Cobro en efectivo: total, con cuánto paga y el vuelto" loading="lazy" width="390" height="760">
-  </section>
-
-  <section class="bloque inv">
-    <div class="txt">
-      <h2>Cerrá la caja sin hacer cuentas</h2>
-      <p>Ves lo vendido en el día por local y por medio de pago, los pagos a proveedores y cuánta plata tiene que haber en la caja.</p>
-      <ul>
-        <li>Resumen de cualquier día, no solo de hoy</li>
-        <li>Lista de cada venta con hora y local</li>
-        <li>Descargás las ventas del día en una planilla</li>
-      </ul>
-    </div>
-    <img class="cap" src="img/resumen.jpg?v=2" alt="Resumen de la caja del día" loading="lazy" width="390" height="760">
-  </section>
-
-  <section class="bloque">
-    <div class="txt">
-      <h2>Sabé cómo te fue en el mes</h2>
-      <p>Ingresos, egresos y balance del mes, con las ventas mayoristas por cliente. Ideal para pasarle al contador.</p>
-      <ul>
-        <li>Ingresos por medio de pago y por local</li>
-        <li>Proveedores, impuestos y retiros de caja</li>
-        <li>Copia de seguridad del mes en un toque</li>
-      </ul>
-    </div>
-    <img class="cap" src="img/balance.jpg?v=2" alt="Balance del mes" loading="lazy" width="390" height="760">
   </section>
 
   <section class="mas">
     <h2>Y además</h2>
     <div class="grilla">
-      <div class="ben"><h3>Control de stock</h3><p>Cargás lo que llega y Kovo te avisa cuando un producto se queda sin stock.</p></div>
-      <div class="ben"><h3>Proveedores</h3><p>Anotás cada pago y queda descontado de la caja del día.</p></div>
-      <div class="ben"><h3>Ventas mayoristas</h3><p>Una caja aparte para mayorista, con el detalle por cliente.</p></div>
-      <div class="ben"><h3>Cuentas para cajeros</h3><p>Invitás a tus empleados con un código. Venden, pero no ven el balance.</p></div>
-      <div class="ben"><h3>Celular, tablet o compu</h3><p>Funciona en el navegador de cualquier dispositivo, y si querés la <a href="app/?instalar">instalás</a> como una app.</p></div>
-      <div class="ben"><h3>Tus datos, guardados</h3><p>Todo queda en la nube: si se rompe el celular, entrás desde otro y está todo.</p></div>
-    </div>
-  </section>
-
-  <section id="rubros" class="rubros">
-    <h2>Kovo para tu rubro</h2>
-    <div class="lista">
-      <a class="rubro" href="kiosco/"><b>Kiosco</b><span>Una venta atrás de otra</span></a>
-      <a class="rubro" href="almacen/"><b>Almacén</b><span>Fiambre y queso por peso</span></a>
-      <a class="rubro" href="dietetica/"><b>Dietética</b><span>Casi todo se vende suelto</span></a>
-      <a class="rubro" href="verduleria/"><b>Verdulería</b><span>Casi todo va por kilo</span></a>
-      <a class="rubro" href="carniceria/"><b>Carnicería</b><span>Cada corte, por kilo</span></a>
-      <a class="rubro" href="peluqueria/"><b>Peluquería</b><span>Agenda de turnos y caja</span></a>
-    </div>
-  </section>
-
-  <section id="diferencias" class="dif">
-    <h2>¿En qué es distinto Kovo?</h2>
-    <p class="intro">La mayoría de los sistemas de gestión están pensados para empresas grandes, con planes por niveles y equipos aparte. Kovo está hecho para el negocio de barrio que quiere ordenar la caja sin complicarse.</p>
-    <div class="comp" role="table">
-      <div class="fila cab" role="row"><div class="t"></div><div class="k">Kovo</div><div class="o">Sistemas tradicionales</div></div>
-      <div class="fila" role="row"><div class="t">Precio</div><div class="k">Uno solo, con todo incluido</div><div class="o">Planes por niveles y extras que se suman</div></div>
-      <div class="fila" role="row"><div class="t">Locales y cajeros</div><div class="k">Sin límite, sin costo extra</div><div class="o">Se cobran por usuario o por sucursal</div></div>
-      <div class="fila" role="row"><div class="t">Lector de códigos</div><div class="k">La cámara de tu celular</div><div class="o">Muchas veces, un lector que comprás aparte</div></div>
-      <div class="fila" role="row"><div class="t">Para empezar</div><div class="k">Arrancás el mismo día, desde el celular</div><div class="o">Configuración y capacitación</div></div>
-      <div class="fila" role="row"><div class="t">Ayuda</div><div class="k">WhatsApp directo con quien hace Kovo</div><div class="o">Mesa de ayuda o formularios</div></div>
-      <div class="fila" role="row"><div class="t">Factura electrónica</div><div class="k">Todavía no</div><div class="o">Sí, casi siempre en planes más caros</div></div>
+      <div class="ben"><h3>Escáner con la cámara</h3><p>Apuntás al código de barras y el producto se carga solo.</p></div>
+      <div class="ben"><h3>Cierre de caja</h3><p>Lo vendido por medio de pago, el efectivo que tiene que haber y lo más vendido del día.</p></div>
+      <div class="ben"><h3>Balance del mes</h3><p>Ingresos, egresos, ganancia y lo más vendido. Ideal para el contador.</p></div>
+      <div class="ben"><h3>Alertas de stock</h3><p>Te avisa qué se está por terminar según lo que vendés.</p></div>
+      <div class="ben"><h3>Cuentas para cajeros</h3><p>Tus empleados venden, pero no ven el balance.</p></div>
+      <div class="ben"><h3>Tus datos, guardados</h3><p>Todo queda en la nube. Si se rompe el celular, entrás desde otro.</p></div>
     </div>
   </section>
 
   <section id="precio" class="precio">
     <div>
       <h2>Un solo plan, con todo incluido</h2>
-      <p class="mu" style="margin-top:14px;font-size:18px">Sin costos de instalación ni equipos especiales. Pagás todos los meses con Mercado Pago y cancelás cuando quieras desde la app.</p>
+      <p class="mu" style="margin-top:14px;font-size:18px">Sin costos de instalación ni equipos especiales. Pagás con <span id="pProv">Mercado Pago</span> y cancelás cuando quieras desde la app.</p>
     </div>
     <div class="tarjeta">
-      <span class="lanz">Precio de lanzamiento · primeros 10 negocios</span>
-      <div class="monto">$15.000 <small>el primer mes</small></div>
-      <p class="despues">Después, $18.000 por mes.</p>
+      <span class="lanz">Primer mes con descuento</span>
+      <div class="antes"><s id="pAntes">$80.000</s></div>
+      <div class="monto"><span id="pPrimero">$60.000</span> <span class="off" id="pOff">25% menos</span> <small>el primer mes</small></div>
+      <p class="despues">Después, <span id="pDespues">$80.000</span> por mes.</p>
+      <p class="pais-otro"><label for="pPais">Precios para</label> <select id="pPais"><option value="AR">Argentina</option><option value="UY">Uruguay</option><option value="ES">España</option></select></p>
       <ul>
         <li>7 días de prueba gratis</li>
         <li>Locales y cajeros sin límite</li>
         <li>Todas las funciones</li>
         <li>Ayuda por WhatsApp</li>
       </ul>
-      <a class="btn pri" href="app/?registro">Probá 7 días gratis</a>
-    </div>
-  </section>
-
-  <section>
-    <h2>Cómo empezar</h2>
-    <div class="pasos">
-      <div class="paso"><h3>Creá tu cuenta</h3><p>Con tu email y una contraseña. No te pedimos tarjeta.</p></div>
-      <div class="paso"><h3>Armá tu negocio</h3><p>Ponés el nombre, tus locales y los medios de pago que aceptás.</p></div>
-      <div class="paso"><h3>Empezá a vender</h3><p>En un minuto ya estás anotando ventas. Tenés 7 días gratis para probar.</p></div>
-    </div>
-  </section>
-
-  <section id="quien" class="quien">
-    <img class="cara" src="icons/logo.svg" alt="">
-    <div>
-      <h2>Hola, soy Vicente</h2>
-      <p>Kovo no es una empresa grande: lo hago yo y te atiendo yo. Si tenés una duda o algo no anda, me escribís por WhatsApp y te contesto yo, no un bot ni un formulario.</p>
-      <p>Las sugerencias que mandás desde la app las leo todas. Si a tu negocio le falta algo, contámelo.</p>
-      <a class="btn sec wa" href="#" target="_blank" rel="noopener">Escribirme por WhatsApp</a>
+      <a class="btn pri" href="app/?registro=peluqueria">Probá 7 días gratis</a>
     </div>
   </section>
 
   <section id="preguntas" class="faq">
     <h2>Preguntas frecuentes</h2>
-    <details><summary>¿Tengo que instalar algo?</summary><p>No hace falta: Kovo funciona desde el navegador del celular, la tablet o la compu. Pero si querés, <a href="app/?instalar">instalalo</a> y queda con su ícono, como cualquier app, y anda sin internet. Es gratis y no pasa por ninguna tienda.</p></details>
-    <details><summary>¿Necesito internet?</summary><p>Para vender, no: si se corta, seguís anotando ventas y se guardan en el celular. Cuando vuelve la conexión se suben solas. Para ver el resumen y el balance sí hace falta, y alcanza con los datos del celular.</p></details>
-    <details><summary>¿Qué pasa cuando terminan los 7 días de prueba?</summary><p>Si te suscribís, seguís igual. Si no, la caja deja de anotar ventas nuevas, pero tus datos quedan guardados por si volvés.</p></details>
-    <details><summary>¿Puedo anotar lo que fío?</summary><p>Sí. Activás el fiado en Ajustes y aparece como un medio de pago más: anotás a quién le fiaste y Kovo te muestra cuánto te debe cada cliente. Cuando te paga, lo anotás y se descuenta. Si no fiás, lo dejás apagado y no molesta.</p></details>
-    <details><summary>¿Cómo pago?</summary><p>Con Mercado Pago, de forma automática todos los meses. Podés usar tarjeta o el dinero de tu cuenta.</p></details>
-    <details><summary>¿Puedo cancelar cuando quiera?</summary><p>Sí. Cancelás desde Ajustes → Mi plan y seguís usando Kovo hasta el final del mes que ya pagaste. No hay contrato.</p></details>
+    <details><summary>¿Los clientes pueden sacar turno solos?</summary><p>Sí. Activás los turnos online en Ajustes y Kovo te da un link para poner en tu Instagram o mandar por WhatsApp. El cliente elige el servicio, el día y un horario libre, y el turno aparece en tu agenda. Vos decidís qué días y en qué horario atendés.</p></details>
+    <details><summary>¿Puedo vender productos además de los servicios?</summary><p>Sí. Cargás los servicios y los productos (shampoo, cera, tratamientos) con su precio, y llevás el stock de lo que vendés.</p></details>
+    <details><summary>¿Cómo se activan los turnos?</summary><p>En Ajustes, tildás Usar turnos en este negocio. Aparece la pestaña Turnos para vos y para tu equipo.</p></details>
+    <details><summary>¿Tengo que instalar algo?</summary><p>No. Kovo funciona desde el navegador del celular, la tablet o la compu. Si querés, lo agregás a la pantalla de inicio y se abre como una app.</p></details>
+    <details><summary>¿Cuánto cuesta?</summary><p><span id="pFaq">$80.000 por mes, y el primer mes $60.000 (25% menos).</span> Todo incluido, sin límite de barberos, locales ni cajeros. Tenés 7 días de prueba gratis.</p></details>
+    <details><summary>¿Puedo anotar lo que fío?</summary><p>Sí. Activás el fiado en Ajustes: anotás a quién le fiaste, ves cuánto te debe cada cliente y anotás los pagos. Si no fiás, lo dejás apagado.</p></details>
     <details><summary>¿Hace factura electrónica de ARCA?</summary><p>Todavía no. Kovo anota las ventas e imprime tickets no fiscales.</p></details>
-    <details><summary>¿Mis datos están seguros?</summary><p>Sí. Cada negocio ve solo sus datos, y los cajeros solo pueden anotar ventas. Además podés descargar una copia de tus ventas cuando quieras.</p></details>
   </section>
 
   <section class="final">
-    <h2>Probá Kovo en tu negocio</h2>
+    <h2>Probá Kovo en tu peluquería</h2>
     <p class="mu">7 días gratis. Sin tarjeta, sin contrato.</p>
     <div class="ctas" style="justify-content:center">
-      <a class="btn pri" href="app/?registro">Probá 7 días gratis</a>
-      <a class="btn sec" href="app/?demo">Ver la demo</a>
+      <a class="btn pri" href="app/?registro=peluqueria">Probá 7 días gratis</a>
+      <a class="btn sec" href="app/?demo=peluqueria">Ver la demo</a>
     </div>
-  </section>
+      </section>
 </main>
 
 <footer>
   <div class="wrap">
-    <a class="marca" href="#"><img src="icons/logo.svg" alt="">Kovo</a>
+    <a class="marca" href="./"><img src="icons/logo.svg" alt="">Kovo</a>
     <span>La caja de tu negocio, en el celular.</span>
-    <span class="otros" style="margin:0;justify-content:flex-start"><a href="kiosco/">Kiosco</a><a href="almacen/">Almacén</a><a href="dietetica/">Dietética</a><a href="verduleria/">Verdulería</a><a href="carniceria/">Carnicería</a><a href="peluqueria/">Peluquería</a></span>
     <span style="margin-left:auto;display:flex;gap:16px"><a href="guias/">Guías</a><a class="wa" href="#" target="_blank" rel="noopener">WhatsApp</a><a href="app/">Entrar</a></span>
   </div>
   <div class="wrap legales"><a href="terminos/">Términos y condiciones</a><a href="privacidad/">Privacidad</a><a href="baja/">Darse de baja</a><a href="arrepentimiento/">Botón de arrepentimiento</a></div>
@@ -216,8 +120,22 @@
 
 <script>
   const tel = "5493329593188";
-  const msg = "Hola, tengo una consulta sobre Kovo.";
+  const msg = "Hola, tengo una peluquería y tengo una consulta sobre Kovo.";
   document.querySelectorAll("a.wa").forEach(a => a.href = "https://wa.me/" + tel + "?text=" + encodeURIComponent(msg));
+  // Precios del país de quien mira la página, según la zona horaria del navegador (como hace la app).
+  // Si no es Uruguay ni España, Argentina. Se puede cambiar con el selector.
+  const PRECIOS = { AR: { antes: "$80.000", primero: "$60.000", prov: "Mercado Pago" }, UY: { antes: "$U 4.000", primero: "$U 3.000", prov: "Mercado Pago" }, ES: { antes: "125 €", primero: "100 €", prov: "Paddle" } };
+  const num = t => Number(t.replace(/[^\d,]/g, "").replace(",", "."));
+  function precios(p) {
+    const x = PRECIOS[p] || PRECIOS.AR, pct = Math.round((1 - num(x.primero) / num(x.antes)) * 100);
+    const $ = id => document.getElementById(id);
+    $("pAntes").textContent = x.antes; $("pPrimero").textContent = x.primero; $("pDespues").textContent = x.antes;
+    $("pOff").textContent = pct + "% menos"; $("pProv").textContent = x.prov; $("pPais").value = p;
+    $("pFaq").textContent = x.antes + " por mes, y el primer mes " + x.primero + " (" + pct + "% menos).";
+  }
+  let z = ""; try { z = Intl.DateTimeFormat().resolvedOptions().timeZone || "" } catch (e) { }
+  precios(z === "America/Montevideo" ? "UY" : /^(Europe\/Madrid|Atlantic\/Canary|Africa\/Ceuta)$/.test(z) ? "ES" : "AR");
+  document.getElementById("pPais").onchange = e => precios(e.target.value);
   const h = document.getElementById("top");
   addEventListener("scroll", () => h.classList.toggle("sombra", scrollY > 8), { passive: true });
 </script>

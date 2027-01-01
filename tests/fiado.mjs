@@ -26,6 +26,7 @@ const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
 const errors = []; page.on("pageerror", e => errors.push(e.message));
 await page.route(/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/, r => r.abort());
 await page.addInitScript(mock);
+await page.addInitScript(() => { window.__RUBRO_PRUEBA__ = "comercio" }); // negocio de comercio de antes
 const snap = async n => { if (shots) await page.screenshot({ path: `${shots}/${n}.png`, fullPage: true }) };
 const chipsPago = () => page.$$eval("#pagos .chip", l => l.map(b => b.textContent));
 const pagar = t => page.click(`#pagos .chip:text-is("${t}")`);
@@ -84,7 +85,8 @@ const demo = await browser.newPage({ viewport: { width: 390, height: 844 } });
 await demo.route(/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/, r => r.abort());
 await demo.goto(base + "?demo=almacen");
 await demo.waitForSelector("#screen-app:not([hidden])");
-check((await demo.textContent("#fdLista")).includes("Don Julio") && (await demo.$$eval("#pagos .chip", l => l.map(b => b.textContent))).includes("Fiado"), "la demo trae el fiado activado con clientes de ejemplo");
+await demo.click('.tab[data-t="venta"]');
+check(await demo.isHidden("#fiadoCard") && !(await demo.$$eval("#pagos .chip", l => l.map(b => b.textContent))).includes("Fiado"), "la demo (ahora de peluquería) no muestra el fiado");
 if (shots) await demo.screenshot({ path: `${shots}/fiado-demo.png`, fullPage: true });
 
 check(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)), "sin scroll horizontal");

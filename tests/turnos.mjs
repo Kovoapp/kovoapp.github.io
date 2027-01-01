@@ -26,6 +26,7 @@ const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
 const errors = []; page.on("pageerror", e => errors.push(e.message));
 await page.route(/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/, r => r.abort());
 await page.addInitScript(mock);
+await page.addInitScript(() => { window.__RUBRO_PRUEBA__ = "comercio" }); // negocio de comercio de antes
 const snap = async n => { if (shots) await page.screenshot({ path: `${shots}/${n}.png`, fullPage: true }) };
 const chipsPago = () => page.$$eval("#pagos .chip", l => l.map(b => b.textContent));
 const turnos = () => page.$$eval("#tLista .turno", l => l.map(t => t.textContent));
@@ -134,11 +135,10 @@ check(decodeURIComponent(wa2).includes("mañana a las"), "el recordatorio de un 
 await page.click("#tPrev");
 check((await turnos()).length === 1 && (await page.textContent("#tRes")).includes("(hoy)"), "Día anterior vuelve a hoy");
 
-// Al desactivarlos, desaparece la pestaña y vuelve a Vender
-await page.click("#cfg"); await page.selectOption("#crubro", "comercio");
-await page.waitForSelector("#tabTurnos[hidden]", { state: "attached" });
+// Ya como peluquería, no se puede volver a comercio (Kovo es solo para barberías y peluquerías)
+await page.click("#cfg");
+check(await page.isHidden("#crubro"), "una vez peluquería, ya no ofrece volver a comercio");
 await page.click("#cfgBack");
-check(await page.isVisible("#venta") && await page.isHidden("#turnos"), "al desactivarlos se va la pestaña y queda Vender");
 
 const demo = await browser.newPage({ viewport: { width: 390, height: 844 } });
 await demo.route(/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/, r => r.abort());
