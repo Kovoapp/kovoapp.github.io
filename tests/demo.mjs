@@ -44,7 +44,8 @@ const v = Number((await page.textContent("#cierreKpis")).match(/Ventas(\d+)/)[1]
 check(v >= 2 && (await page.$$("#cierreTop tr")).length === 5, "el cierre del día tiene ventas y lo más vendido");
 await snap("demo-cierre");
 await page.click('.tab[data-t="balance"]');
-await page.waitForFunction(() => document.querySelectorAll("#mesTop tr").length === 10);
+// Los primeros días del mes la demo tiene pocas ventas del mes: alcanza con que haya alguna.
+await page.waitForFunction(() => document.querySelectorAll("#mesTop tr").length >= (new Date().getDate() > 3 ? 10 : 1));
 check((await page.textContent("#bgan")).includes("Ganancia"), "el balance tiene el mes completo con la ganancia");
 await page.click("#cfg");
 check(await page.isHidden("#planCard"), "no muestra Mi plan");

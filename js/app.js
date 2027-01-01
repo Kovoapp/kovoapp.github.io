@@ -332,6 +332,13 @@ async function renderPlan() {
     : pais === "UY" ? "¿No tenés tarjeta de crédito? Pagá de a un mes con dinero en tu cuenta de Mercado Pago, débito o efectivo (Abitab, Redpagos). Cada mes lo pagás vos."
     : "¿No tenés tarjeta de crédito? Pagá de a un mes con dinero en tu cuenta de Mercado Pago, débito o efectivo (Rapipago, Pago Fácil). Cada mes lo pagás vos.";
   const $p = lanzamiento ? pesos(precio) + " el primer mes y después " + pesos(normal) : pesos(precio);
+  // El descuento del primer mes, a la vista: el precio normal tachado, el del primer mes y el porcentaje.
+  const of = $("planOferta"), pct = Math.round((1 - Number(precio) / normal) * 100);
+  of.hidden = !(lanzamiento && biz.mp_status !== "authorized" && biz.plan !== "free" && pct > 0);
+  if (!of.hidden) {
+    of.innerHTML = '<s></s> <b></b> <span class="off"></span> <span class="mu">el primer mes</span>';
+    of.children[0].textContent = pesos(normal); of.children[1].textContent = pesos(precio); of.children[2].textContent = pct + "% menos";
+  }
   let estado, detalle, suscribir = true, cancelar = false;
   if (biz.plan === "free") { estado = "Acceso sin cargo"; detalle = "Tu negocio usa la caja sin pagar suscripción."; suscribir = false }
   else if (biz.mp_status === "authorized") {
@@ -2321,7 +2328,7 @@ async function leerImport(file) {
   const box = $("pimpRes"); box.textContent = "Leyendo " + file.name + "…"; importar = null;
   let res;
   try {
-    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=45");
+    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=46");
     res = armarProductos(await leerPlanilla(file));
   } catch (e) {
     box.innerHTML = ""; const d = document.createElement("div"); d.className = "imp-err";

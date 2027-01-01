@@ -97,6 +97,9 @@ section{scroll-margin-top:72px}
 .precio .monto{font-family:var(--f-d);font-weight:800;font-size:52px;letter-spacing:-.03em;margin-top:12px;line-height:1}
 .precio .monto small{font-size:18px;font-weight:600;color:var(--mu);letter-spacing:0}
 .precio .despues{margin-top:8px;color:var(--mu)}
+.precio .antes{margin-top:12px;color:var(--mu);font-size:22px;font-weight:600}
+.precio .antes + .monto{margin-top:2px}
+.precio .off{display:inline-block;vertical-align:middle;background:#d9f2e2;color:#11663a;font-family:var(--f-b,inherit);font-size:16px;font-weight:700;letter-spacing:0;padding:4px 10px;border-radius:999px}
 .precio ul{list-style:none;padding:0;margin:20px 0 24px;display:grid;gap:8px;font-size:15px}
 .precio ul li::before{content:"✓ ";color:var(--ac);font-weight:800}
 .precio .btn{width:100%}

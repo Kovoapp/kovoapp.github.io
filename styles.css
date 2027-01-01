@@ -313,3 +313,7 @@ textarea:focus{outline:none;border-color:var(--ac);box-shadow:0 0 0 3px var(--ac
 .note.inst-aviso[hidden]{display:none}
 .note.inst-aviso span{flex:1 1 220px}
 .inst-pasos{margin:10px 0;padding-left:22px;line-height:1.5}.inst-pasos li{margin-bottom:6px}
+.plan-oferta{margin:10px 0 4px;font-size:22px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.plan-oferta s{color:var(--mu);font-size:18px}
+.plan-oferta .off{background:#d9f2e2;color:#11663a;font-size:14px;font-weight:700;padding:3px 9px;border-radius:999px}
+.plan-oferta .mu{font-size:15px}
