@@ -89,7 +89,6 @@ await page.click('#tLista .turno .chip:text-is("Usar plan")');
 await page.waitForFunction(() => document.getElementById("tLista").textContent.includes("Con su plan"));
 check(await page.evaluate(() => window.__SB__.__db.turnos[0].estado === "atendido" && !!window.__SB__.__db.turnos[0].suscripcion_id), "usar el plan deja el turno atendido y cuenta un corte");
 await page.click('#tVista .chip:text-is("Suscripciones")');
-await page.waitForFunction(() => document.getElementById("sLista").textContent.includes("1 de 2 cortes usados"));
 check((await page.textContent("#sLista")).includes("Le queda 1 corte"), "la lista dice cuánto le queda a cada cliente");
 await page.click('#tVista .chip:text-is("Agenda")');
 await page.click("#tNuevo"); await page.fill("#thora", "11:00"); await page.fill("#tcli", "Ana"); await page.fill("#ttel", "3329 222222"); await page.click("#tGuardar");
@@ -102,12 +101,33 @@ check(!(await page.textContent('#tLista .turno:has-text("12:00")')).includes("Us
 await page.click('#tVista .chip:text-is("Suscripciones")');
 await page.waitForFunction(() => document.getElementById("sLista").textContent.includes("Vencida"));
 await abre(page);
+check(await page.isHidden('#sLista .chip:text-is("WhatsApp")'), "la lista es compacta: los botones se ven al tocar al cliente");
+await page.click('#sLista .s-fila:has-text("Ana")');
 await page.click('#sLista .chip:text-is("WhatsApp")');
 let wa = await abierto(page);
 check(wa[0] && wa[0].startsWith("https://wa.me/5493329222222") && wa[0].includes("¿Lo renovamos?"), "con el plan terminado, el WhatsApp le ofrece renovar");
 await page.click('#sLista .chip:text-is("Renovar")');
 check(await page.inputValue("#scli") === "Ana" && await page.isVisible("#sForm"), "Renovar arma la suscripción nueva con sus datos");
 await page.click("#sCancelar");
+
+// Con cientos de suscriptos: filtros, buscador y de a 30
+await page.evaluate(() => { const db = window.__SB__.__db, b = db.businesses[0].id, p = db.planes[0], h = new Date(), iso = d => d.toISOString().slice(0, 10);
+  const hasta = new Date(h); hasta.setDate(h.getDate() + 20); const pronto = new Date(h); pronto.setDate(h.getDate() + 2);
+  for (let i = 1; i <= 250; i++) db.suscripciones.push({ id: crypto.randomUUID(), business_id: b, plan_id: p.id, plan_nombre: p.nombre, cliente: "Cliente " + i, telefono: "3329 5" + String(i).padStart(5, "0"), desde: iso(h), hasta: iso(i % 10 ? hasta : pronto), cortes: null, precio: 20000, sale_id: crypto.randomUUID(), created_at: h.toISOString() });
+});
+await page.click('#tVista .chip:text-is("Agenda")'); await page.click('#tVista .chip:text-is("Suscripciones")');
+await page.waitForFunction(() => document.querySelectorAll("#sLista .susc").length > 0 && document.getElementById("sFiltros").textContent.includes("Por vencer (25)"));
+check(await page.$$eval("#sLista .susc", l => l.length) === 25, "arranca mostrando solo las que están por vencer");
+check((await page.textContent("#sFiltros")).includes("Activas (250)") && (await page.textContent("#sFiltros")).includes("Vencidas (1)"), "los filtros dicen cuántas hay de cada una");
+await page.click('#sFiltros .chip:has-text("Activas")');
+check(await page.$$eval("#sLista .susc", l => l.length) === 30 && (await page.textContent("#sMas")).includes("quedan 220"), "de a 30, con Ver más");
+await page.click("#sMas");
+check(await page.$$eval("#sLista .susc", l => l.length) === 60, "Ver más muestra 30 más");
+await page.fill("#sBusca", "cliente 137");
+check(await page.$$eval("#sLista .susc", l => l.length) === 1 && (await page.textContent("#sLista")).includes("Cliente 137"), "el buscador encuentra al suscripto por nombre");
+await page.fill("#sBusca", "500042");
+check((await page.textContent("#sLista")).includes("Cliente 42"), "y por teléfono");
+await page.fill("#sBusca", "");
 
 // 4. Sorteo
 await page.click('#tVista .chip:text-is("Sorteos")');
