@@ -59,7 +59,8 @@ await guardarPais("UY");
 await page.click("#cfg");
 check(await page.inputValue("#cpais") === "UY", "se guarda Uruguay y queda elegido en Ajustes");
 await page.waitForFunction(() => document.getElementById("planDetalle").textContent.includes("$U"));
-check((await page.textContent("#planDetalle")).includes("$U 600") && (await page.textContent("#planBtn")) === "Suscribirme con Mercado Pago", "en Uruguay el plan cuesta $U 600 con Mercado Pago");
+check((await page.textContent("#planDetalle")).includes("$U 3.000 el primer mes y después $U 4.000") && (await page.textContent("#planBtn")) === "Suscribirme con Mercado Pago", "una peluquería en Uruguay paga $U 3.000 el primer mes y después $U 4.000, con Mercado Pago");
+check((await page.textContent("#planOferta")).replace(/\s+/g, " ").trim() === "$U 4.000 $U 3.000 25% menos el primer mes" && await page.isVisible("#planOferta s"), "muestra el precio normal tachado, el del primer mes y el 25%");
 await page.click("#cfgBack");
 await page.fill("#busq", "Corte"); await page.click("#res .chip");
 check((await page.textContent("#cart")).includes("$600"), "en Uruguay los precios siguen con $");
@@ -87,7 +88,8 @@ check((await page.textContent("#cart")).includes("600 €"), "en España los pre
 // En España, "Mi plan" muestra el precio en euros y se paga con Paddle
 await page.click("#cfg");
 await page.waitForFunction(() => document.getElementById("planDetalle").textContent.includes("€"));
-check((await page.textContent("#planDetalle")).includes("15 €") && (await page.textContent("#planBtn")) === "Suscribirme con Paddle", "en España el plan cuesta 15 € y se paga con Paddle");
+check((await page.textContent("#planDetalle")).includes("100 € el primer mes y después 125 €") && (await page.textContent("#planBtn")) === "Suscribirme con Paddle", "una peluquería en España paga 100 € el primer mes y después 125 €, con Paddle");
+check((await page.textContent("#planOferta")).includes("20% menos"), "en España el descuento es del 20%");
 await page.click("#cfgBack");
 await guardarPais("AR");
 await page.click("#tabTurnos");

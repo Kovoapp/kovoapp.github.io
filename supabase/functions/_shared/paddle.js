@@ -87,6 +87,29 @@ export async function procesarAviso({ env, fetch: fetchFn, db, body }) {
       return res(200, { ok, mes: true });
     }
     obj.id = tx.subscription_id;
+    // Cobrado el primer mes con descuento, los siguientes van al precio normal (sin cobrar nada ahora).
+    const total = Number((tx.details && tx.details.totals && tx.details.totals.total) || 0);
+    if (total > 0) {
+      const leer = async () => (await db(`/rest/v1/businesses?id=eq.${encodeURIComponent(b)}&select=intro_price,mp_preapproval_id`))[0];
+      const sub = await pd(`/subscriptions/${encodeURIComponent(tx.subscription_id)}`);
+      let biz = await leer();
+      // Si es el primer aviso de esta suscripción (sin prueba gratis), primero se guarda en el negocio.
+      if (biz && biz.mp_preapproval_id !== sub.id && sub.status !== "canceled") {
+        await db("/rest/v1/rpc/mp_attach", { method: "POST", body: { p_business: b, p_preapproval: sub.id, p_price: precioDe(sub) } });
+        biz = await leer();
+      }
+      if (biz && biz.intro_price && biz.mp_preapproval_id === sub.id) {
+        const precio = Number(await db("/rest/v1/rpc/precio_normal", { method: "POST", body: { b } }));
+        const it = sub.items && sub.items[0];
+        await pd(`/subscriptions/${encodeURIComponent(tx.subscription_id)}`, { method: "PATCH", body: {
+          proration_billing_mode: "do_not_bill",
+          items: [{ quantity: 1, price: { description: (it && it.price && it.price.description) || "Kovo · mensual", product_id: env.PADDLE_PRODUCT_ID, unit_price: { amount: String(Math.round(precio * 100)), currency_code: "EUR" }, billing_cycle: { interval: "month", frequency: 1 } } }],
+        } });
+        await db("/rest/v1/rpc/mp_set_price", { method: "POST", body: { p_business: b, p_price: precio } });
+        // Ya quedó guardada; no volver a anotarla con el precio viejo.
+        return res(200, { ...(await aplicar(db, await pd(`/subscriptions/${encodeURIComponent(tx.subscription_id)}`))), precio });
+      }
+    }
   } else if (!/^subscription\./.test(tipo)) return res(200, { ignorado: tipo });
 
   const sub = obj.id && await buscar(`/subscriptions/${encodeURIComponent(obj.id)}`);

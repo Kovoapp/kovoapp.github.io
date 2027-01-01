@@ -2,7 +2,7 @@
 // No aplica permisos: eso se prueba aparte en supabase/tests.
 window.crearMemoria = (opciones = {}) => {
   const uuid = () => crypto.randomUUID();
-  const db = { businesses: [], members: [], shops: [], payment_methods: [], clients: [], providers: [], products: [], sales: [], expenses: [], openings: [], invites: [], product_costs: [], sale_costs: [], fiados: [], turnos: [], notas: [], barberos: [], espera: [], planes: [], suscripciones: [], sorteos: [], sorteo_participantes: [], suggestions: [], platform_admins: [], platform_settings: [{ id: 1, founder_price: 15000, regular_price: 18000, founder_slots: 10, price_uy: 600, price_es: 15 }], fn_calls: [],
+  const db = { businesses: [], members: [], shops: [], payment_methods: [], clients: [], providers: [], products: [], sales: [], expenses: [], openings: [], invites: [], product_costs: [], sale_costs: [], fiados: [], turnos: [], notas: [], barberos: [], espera: [], planes: [], suscripciones: [], sorteos: [], sorteo_participantes: [], suggestions: [], platform_admins: [], platform_settings: [{ id: 1, founder_price: 15000, regular_price: 18000, founder_slots: 10, price_uy: 600, price_es: 15, pelu_ar: 80000, pelu_ar_1: 60000, pelu_uy: 4000, pelu_uy_1: 3000, pelu_es: 125, pelu_es_1: 100 }], fn_calls: [],
     signup_codes: [{ code: "PRUEBA01", note: "", created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 30 * 864e5).toISOString(), used_by: null }] };
   let session = opciones.session || null; const listeners = [];
   const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") };
@@ -80,7 +80,9 @@ window.crearMemoria = (opciones = {}) => {
     rpc: async (name, a) => {
       const uid = session.user.id;
       const admin = db.platform_admins.some(a => a.user_id === uid);
-      if (name === "subscription_price") { const b = db.businesses.find(x => x.id === a.b); const s = db.platform_settings[0]; if (b && b.pais === "UY") return { data: s.price_uy, error: null }; if (b && b.pais === "ES") return { data: s.price_es, error: null }; return { data: (b && b.price) || (db.businesses.filter(x => x.price).length < s.founder_slots ? s.founder_price : s.regular_price), error: null } }
+      if (name === "precio_normal") { const b = db.businesses.find(x => x.id === a.b); const s = db.platform_settings[0]; if (!b) return { data: null, error: null }; const p = b.pais || "AR"; return { data: b.turnos ? s[{ AR: "pelu_ar", UY: "pelu_uy", ES: "pelu_es" }[p]] : p === "UY" ? s.price_uy : p === "ES" ? s.price_es : s.regular_price, error: null } }
+      if (name === "subscription_price") { const b = db.businesses.find(x => x.id === a.b); const s = db.platform_settings[0];
+        if (b && b.turnos) { const p = b.pais || "AR", k = { AR: "pelu_ar", UY: "pelu_uy", ES: "pelu_es" }[p]; return { data: b.cobro_pais === p && b.price ? b.price : s[k + "_1"], error: null } } if (b && b.pais === "UY") return { data: s.price_uy, error: null }; if (b && b.pais === "ES") return { data: s.price_es, error: null }; return { data: (b && b.price) || (db.businesses.filter(x => x.price).length < s.founder_slots ? s.founder_price : s.regular_price), error: null } }
       if (name === "admin_mark_paid") { const b = db.businesses.find(x => x.id === a.p_business); if (!admin) return { data: null, error: { message: "not_allowed" } }; const desde = Math.max(Date.now(), new Date(b.trial_ends_at || 0).getTime(), new Date(b.paid_until || 0).getTime()); b.paid_until = new Date(desde + 30 * 864e5).toISOString(); if (b.plan !== "free") b.plan = "active"; return { data: b.paid_until, error: null } }
       if (name === "admin_set_free") { const b = db.businesses.find(x => x.id === a.p_business); if (!admin) return { data: null, error: { message: "not_allowed" } }; b.plan = a.p_free ? "free" : "trial"; return { data: null, error: null } }
       if (name === "raise_prices") {
