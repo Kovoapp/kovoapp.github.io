@@ -59,6 +59,7 @@ async function openApp() {
   const errors = []; page.on("pageerror", e => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   await page.addInitScript(mock);
+  await page.addInitScript(() => { window.__RUBRO_PRUEBA__ = "comercio" }); // negocio de comercio de antes
   await page.goto(base);
   await page.click("#tabSignup");
   await page.fill("#aemail", "ana@dietetica.com"); await page.fill("#apass", "clave1234"); await page.click("#authBtn");

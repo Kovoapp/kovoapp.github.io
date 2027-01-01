@@ -1,32 +1,7 @@
-// Demo de Kovo (app/?demo o app/?demo=kiosco): la caja con un negocio de ejemplo, sin cuenta y sin servidor.
+// Demo de Kovo (app/?demo o app/?demo=peluqueria): la caja con un negocio de ejemplo, sin cuenta y sin servidor.
 // Todo vive en memoria (js/memoria.js): al cerrar la pestaña se pierde y no toca los datos de nadie.
 (() => {
   const NEGOCIOS = {
-    almacen: ["Almacén La Esquina", [
-      ["Yerba 1 kg", 4200, "u", 3000, 4], ["Fideos guiseros 500 g", 1300, "u", 850, 40], ["Arroz largo fino 1 kg", 1900, "u", 1250, 30],
-      ["Leche entera 1 l", 1500, "u", 1050, 24], ["Aceite girasol 900 ml", 3100, "u", 2300, 18], ["Azúcar 1 kg", 1400, "u", 950, 25],
-      ["Galletitas de agua", 1100, "u", 700, 0], ["Gaseosa cola 1,5 l", 2800, "u", 1900, 36], ["Queso cremoso", 9800, "kg", 6900, 6],
-      ["Jamón cocido", 14000, "kg", 9800, 3], ["Pan francés", 2600, "kg", 1500, null], ["Huevos x 12", 3600, "u", 2700, 15]]],
-    kiosco: ["Kiosco La Parada", [
-      ["Alfajor triple", 1200, "u", 780, 0], ["Gaseosa 500 ml", 1800, "u", 1150, 48], ["Agua mineral 500 ml", 1200, "u", 700, 40],
-      ["Chicles menta", 600, "u", 350, 60], ["Turrón", 400, "u", 230, 3], ["Caramelos x 10", 500, "u", 280, 80],
-      ["Papas fritas 80 g", 2100, "u", 1400, 22], ["Barrita de cereal", 900, "u", 560, 30], ["Chocolate 25 g", 1500, "u", 980, 26],
-      ["Energizante 473 ml", 3200, "u", 2200, 12], ["Galletitas rellenas", 1400, "u", 900, 20], ["Pañuelitos", 700, "u", 420, 4]]],
-    dietetica: ["Dietética Natural", [
-      ["Almendras", 16000, "kg", 11500, 1.5], ["Nueces mariposa", 18500, "kg", 13200, 4], ["Avena arrollada", 3200, "kg", 1900, 12],
-      ["Pasas de uva", 7500, "kg", 5100, 6], ["Maní pelado", 5200, "kg", 3400, 9], ["Semillas de chía", 9800, "kg", 6600, 3],
-      ["Mix frutos secos", 14500, "kg", 10100, 0], ["Harina integral", 2100, "kg", 1300, 20], ["Granola", 8900, "kg", 5900, 7],
-      ["Miel 500 g", 6500, "u", 4500, 14], ["Té verde x 20", 2900, "u", 1900, 10], ["Arroz integral", 3400, "kg", 2200, 15]]],
-    verduleria: ["Verdulería El Puesto", [
-      ["Papa", 900, "kg", 520, 40], ["Tomate redondo", 2400, "kg", 1500, 3], ["Cebolla", 1100, "kg", 650, 25],
-      ["Lechuga", 1000, "u", 550, 12], ["Banana", 2200, "kg", 1450, 18], ["Manzana roja", 2600, "kg", 1700, 14],
-      ["Zanahoria", 1200, "kg", 700, 0], ["Zapallo anco", 1500, "kg", 850, 20], ["Naranja", 1600, "kg", 950, 30],
-      ["Limón", 2000, "kg", 1200, 8], ["Morrón rojo", 5200, "kg", 3400, 4], ["Huevos x 12", 3600, "u", 2700, 10]]],
-    carniceria: ["Carnicería Los Hermanos", [
-      ["Asado", 11500, "kg", 8200, 25], ["Vacío", 13900, "kg", 9900, 2], ["Milanesa de nalga", 14500, "kg", 10200, 12],
-      ["Carne picada común", 7800, "kg", 5400, 15], ["Bife de chorizo", 15900, "kg", 11400, 9], ["Matambre", 13200, "kg", 9400, 0],
-      ["Pollo entero", 4300, "kg", 3000, 20], ["Pechuga", 7900, "kg", 5600, 8], ["Chorizo", 8200, "kg", 5600, 10],
-      ["Morcilla", 6200, "kg", 4100, 6], ["Costilla de cerdo", 9200, "kg", 6500, 7], ["Achuras (molleja)", 16500, "kg", 11800, 3]]],
     peluqueria: ["Peluquería Estilo", [
       ["Corte de dama", 12000, "u", 1500, null], ["Corte de caballero", 8000, "u", 900, null], ["Barba", 5000, "u", 500, null],
       ["Color", 25000, "u", 7000, null], ["Mechas", 35000, "u", 9500, null], ["Brushing", 7000, "u", 800, null],
@@ -35,8 +10,9 @@
   };
   const PAGOS = ["Efectivo", "Transferencia", "QR", "Posnet"];
 
-  const rubro = new URLSearchParams(location.search).get("demo");
-  const [nombre, productos] = NEGOCIOS[rubro] || NEGOCIOS.almacen;
+  // Kovo es para barberías y peluquerías: cualquier ?demo muestra la peluquería de ejemplo.
+  const rubro = "peluqueria";
+  const [nombre, productos] = NEGOCIOS[rubro];
 
   // Nada de lo que hace la demo queda guardado en el navegador.
   const guardado = {};

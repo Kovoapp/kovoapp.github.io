@@ -27,6 +27,7 @@ for (const [w, h, scheme] of [[390, 844, "light"], [1100, 900, "dark"]]) {
   const errors = []; page.on("pageerror", e => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   await page.addInitScript(mock);
+  await page.addInitScript(() => { window.__RUBRO_PRUEBA__ = "comercio" }); // negocio de comercio de antes
   await page.goto(base);
   const snap = async n => { if (shots) await page.screenshot({ path: `${shots}/${n}-${w}-${scheme}.png`, fullPage: true }) };
 
@@ -164,6 +165,7 @@ for (const [w, h, scheme] of [[390, 844, "light"], [1100, 900, "dark"]]) {
   const page = await browser.newPage();
   await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   await page.addInitScript(mock);
+  await page.addInitScript(() => { window.__RUBRO_PRUEBA__ = "comercio" }); // negocio de comercio de antes
   await page.goto(base + "?registro");
   await page.waitForSelector("#screen-auth:not([hidden])");
   check(await page.$eval("#tabSignup", b => b.classList.contains("on")) && (await page.textContent("#authBtn")) === "Crear cuenta", "?registro abre en Crear cuenta");

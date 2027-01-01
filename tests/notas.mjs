@@ -26,6 +26,7 @@ const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
 const errors = []; page.on("pageerror", e => errors.push(e.message));
 await page.route(/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/, r => r.abort());
 await page.addInitScript(mock);
+await page.addInitScript(() => { window.__RUBRO_PRUEBA__ = "comercio" }); // negocio de comercio de antes
 const snap = async n => { if (shots) await page.screenshot({ path: `${shots}/${n}.png`, fullPage: true }) };
 const chipsPago = () => page.$$eval("#pagos .chip", l => l.map(b => b.textContent));
 const items = () => page.$$eval("#nLista .n-item", l => l.map(x => (x.classList.contains("hecha") ? "✓ " : "") + x.textContent.trim()));

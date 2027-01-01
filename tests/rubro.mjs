@@ -1,4 +1,4 @@
-// Prueba el rubro del negocio: Comercio o Peluquería, elegido al registrarse y en Ajustes.
+// Prueba que Kovo es solo para barberías y peluquerías: todo negocio nuevo es peluquería; un comercio de antes sigue andando.
 // Uso: node tests/rubro.mjs
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -28,47 +28,39 @@ await page.route(/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/, r => r.a
 
 await page.addInitScript(mock);
 
-// 1. Llega desde la página de peluquerías: el alta ya viene en Peluquería
-await page.goto(base + "?registro=peluqueria");
+// 1. Un negocio nuevo, venga de donde venga, es peluquería
+await page.goto(base + "?registro");
 await page.fill("#aemail", "sofi@pelu.com"); await page.fill("#apass", "clave1234"); await page.click("#authBtn");
 await page.waitForSelector("#screen-setup:not([hidden])");
-check(await page.getAttribute('#srubro [data-r="peluqueria"]', "aria-checked") === "true", "desde la página de peluquerías, el alta viene en Peluquería");
-check(await page.isHidden("#swholeRow"), "la peluquería no ve lo de vender por mayor");
+check(await page.isHidden("#srubro") && await page.isHidden("#swholeRow"), "el alta ya no pregunta el tipo de negocio ni la venta por mayor");
 await page.fill("#sname", "Peluquería Sofi"); await page.fill("#sshops input", "Centro"); await page.click("#screate");
 await page.waitForSelector("#screen-app:not([hidden])");
 await page.waitForSelector("#turnos:not([hidden])");
-const tabs = () => page.$$eval("#tabs .tab:not([hidden])", l => l.map(t => t.textContent.trim()));
-const t1 = await tabs();
-check(t1[0] === "Turnos" && t1[1] === "Cobrar", "la peluquería arranca en Turnos, y Vender se llama Cobrar: " + t1.join(","));
+const tabs = p => p.$$eval("#tabs .tab:not([hidden])", l => l.map(t => t.textContent.trim()));
+const t1 = await tabs(page);
+check(t1[0] === "Turnos" && t1[1] === "Cobrar", "arranca en Turnos, y Vender se llama Cobrar: " + t1.join(","));
 await page.click("#cfg");
-check(await page.inputValue("#crubro") === "peluqueria" && await page.isVisible("#turnosCfg") && await page.isHidden("#fiadoCfg"), "en Ajustes ve Turnos y no ve Fiado");
+check(await page.isHidden("#crubro") && await page.isVisible("#turnosCfg") && await page.isHidden("#fiadoCfg"), "en Ajustes ve Turnos, no ve Fiado ni la opción de pasarse a comercio");
 await page.waitForFunction(() => document.getElementById("planDetalle").textContent.includes("$"));
-check((await page.textContent("#planDetalle")).includes("$60.000 el primer mes y después $80.000"), "la peluquería ve su precio: $60.000 el primer mes y después $80.000");
+check((await page.textContent("#planDetalle")).includes("$60.000 el primer mes y después $80.000"), "paga el precio de peluquería: $60.000 el primer mes y después $80.000");
 
-// 2. La pasa a Comercio
-await page.selectOption("#crubro", "comercio");
-await page.waitForSelector("#turnosCfg", { state: "hidden" });
-check(await page.isVisible("#fiadoCfg"), "como comercio ve Fiado y no Turnos");
-await page.click("#cfgBack");
-const t2 = await tabs();
-check(t2[0] === "Vender" && !t2.includes("Turnos"), "como comercio no tiene la pestaña Turnos: " + t2.join(","));
-
-// 3. Un comercio nuevo, desde la página principal
+// 2. Un comercio que ya existía sigue igual, y puede pasarse a peluquería
 const p2 = await browser.newPage({ viewport: { width: 390, height: 844 } });
 p2.on("pageerror", e => errors.push(e.message));
 await p2.route(/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/, r => r.abort());
 await p2.addInitScript(mock);
-await p2.addInitScript(() => localStorage.clear());
+await p2.addInitScript(() => { window.__RUBRO_PRUEBA__ = "comercio" });
 await p2.goto(base + "?registro");
 await p2.fill("#aemail", "kiosco@x.com"); await p2.fill("#apass", "clave1234"); await p2.click("#authBtn");
 await p2.waitForSelector("#screen-setup:not([hidden])");
-check(await p2.getAttribute('#srubro [data-r="comercio"]', "aria-checked") === "true" && await p2.isVisible("#swholeRow"), "desde la página principal, el alta viene en Comercio");
 await p2.fill("#sname", "Kiosco Sol"); await p2.fill("#sshops input", "Centro"); await p2.click("#screate");
 await p2.waitForSelector("#venta:not([hidden])");
-check(await p2.isHidden("#tabTurnos"), "el comercio no ve la pestaña Turnos");
+check(await p2.isHidden("#tabTurnos") && (await tabs(p2))[0] === "Vender", "un comercio de antes sigue con Vender y sin Turnos");
 await p2.click("#cfg");
-await p2.waitForFunction(() => document.getElementById("planDetalle").textContent.includes("$"));
-check(!(await p2.textContent("#planDetalle")).includes("80.000"), "el comercio sigue con su precio");
+check(await p2.isVisible("#crubro") && await p2.isVisible("#fiadoCfg"), "y en Ajustes puede pasarse a peluquería");
+await p2.selectOption("#crubro", "peluqueria");
+await p2.waitForSelector("#turnosCfg:not([hidden])");
+check(await p2.isHidden("#crubro"), "una vez peluquería, ya no vuelve a comercio");
 
 check(errors.length === 0, "sin errores en la página" + (errors.length ? ": " + errors.join(" | ") : ""));
 await browser.close(); server.close();

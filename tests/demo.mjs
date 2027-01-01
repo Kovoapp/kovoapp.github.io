@@ -29,12 +29,11 @@ const snap = async n => { if (shots) await page.screenshot({ path: `${shots}/${n
 
 await page.goto(base + "?demo=kiosco");
 await page.waitForSelector("#screen-app:not([hidden])");
-check((await page.textContent("#bizName")) === "Kiosco La Parada", "abre directo en la caja del negocio de ejemplo, sin cuenta");
+check((await page.textContent("#bizName")) === "Peluquería Estilo", "cualquier demo (aunque diga kiosco) abre la peluquería de ejemplo, sin cuenta");
 check((await page.textContent(".demo-aviso")).includes("demo con datos de ejemplo") && (await page.getAttribute(".demo-aviso a", "href")) === "./?registro", "avisa que es una demo y lleva a crear la cuenta");
-check(!(await page.isHidden("#stockAviso")), "muestra el aviso de stock bajo");
-await snap("demo-vender");
-
-await page.fill("#busq", "Gaseosa"); await page.click("#res .chip");
+await snap("demo-turnos");
+await page.click('.tab[data-t="venta"]');
+await page.fill("#busq", "Corte de dama"); await page.click("#res .chip");
 await page.click("#enviar");
 await page.waitForFunction(() => document.getElementById("msg").textContent.includes("anotada"));
 check(true, "se puede anotar una venta");
@@ -56,13 +55,9 @@ await otra.goto(base);
 check(await otra.evaluate(() => localStorage.length === 0), "no guarda nada en el navegador: la caja real sigue igual");
 await otra.close();
 
-for (const r of ["almacen", "dietetica", "verduleria", "carniceria"]) {
-  await page.goto(base + "?demo=" + r);
-  await page.waitForSelector("#screen-app:not([hidden])");
-}
 await page.goto(base + "?demo");
 await page.waitForSelector("#screen-app:not([hidden])");
-check((await page.textContent("#bizName")) === "Almacén La Esquina", "sin rubro abre el almacén, y los otros rubros también abren");
+check((await page.textContent("#bizName")) === "Peluquería Estilo", "sin rubro también abre la peluquería");
 check(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)), "sin scroll horizontal");
 check(!errors.length, "sin errores en la consola " + errors.join(" | "));
 await browser.close(); server.close();

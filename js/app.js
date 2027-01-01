@@ -190,9 +190,9 @@ $$("[data-logout]").forEach(b => b.onclick = async () => {
 // ---------------------------------------------------------------
 // Rubro: un negocio es "peluqueria" (con agenda de turnos) o "comercio". Se guarda en businesses.turnos.
 const esPelu = () => !!(biz && biz.turnos);
-const pideRubroPelu = /[?&]registro=peluqueria\b/.test(location.search);
-let sRubro = pideRubroPelu ? "peluqueria" : store.get("rubro", "comercio");
-if (pideRubroPelu) store.set("rubro", "peluqueria");
+// Kovo es solo para barberías y peluquerías: todo negocio nuevo se crea como peluquería.
+// (Las pruebas automáticas de las funciones de comercio, que siguen andando para los que ya existían, piden uno con __RUBRO_PRUEBA__.)
+let sRubro = window.__RUBRO_PRUEBA__ === "comercio" ? "comercio" : "peluqueria";
 function pintaSRubro() {
   const p = sRubro === "peluqueria";
   $$("#srubro button").forEach(b => { const on = b.dataset.r === sRubro; b.classList.toggle("on", on); b.setAttribute("aria-checked", on) });
@@ -2328,7 +2328,7 @@ async function leerImport(file) {
   const box = $("pimpRes"); box.textContent = "Leyendo " + file.name + "…"; importar = null;
   let res;
   try {
-    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=46");
+    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=47");
     res = armarProductos(await leerPlanilla(file));
   } catch (e) {
     box.innerHTML = ""; const d = document.createElement("div"); d.className = "imp-err";
@@ -2469,6 +2469,8 @@ function pintaRubro() {
   $("turnosCfg").hidden = !p || !isMgr();
   $("fiadoCfg").hidden = (p && !biz.fiado) || !isMgr();
   $("crubro").value = p ? "peluqueria" : "comercio";
+  // Solo un comercio que ya existía puede pasarse a peluquería; a comercio ya no se vuelve.
+  $("crubro").hidden = $("crubroLbl").hidden = p;
   // Los ejemplos de los campos, según el rubro.
   $("pn").placeholder = p ? "Ej: Cera para peinar" : "Ej: Gaseosa 1,5 L";
   $("nNueva").placeholder = p ? "Ej: pedir shampoo" : "Ej: pedir pan";
