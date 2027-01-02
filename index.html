@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=49">
+<link rel="stylesheet" href="styles.css?v=50">
 </head>
 <body>
 
@@ -468,7 +468,8 @@
 </nav>
 
 <section id="venta">
-  <div class="note turno-cobro" id="tCobro" hidden><span id="tCobroTxt"></span> <button type="button" class="linkbtn" id="tCobroNo">Soltar</button></div>
+  <div class="note turno-cobro" id="tCobro" hidden><span id="tCobroTxt"></span> <button type="button" class="linkbtn" id="tCobroNo">Soltar</button>
+    <label class="t-prop" id="tPropWrap" hidden><span id="tPropTxt">Propina</span> <input id="tPropina" type="number" inputmode="decimal" min="0" placeholder="0" aria-label="Propina"></label></div>
   <button type="button" class="note stock-aviso" id="stockAviso" hidden></button>
   <div class="card">
     <label style="margin-top:0">Local</label>
@@ -664,6 +665,35 @@
       <div class="ok" id="sMsg"></div>
     </div>
   </div>
+  <div id="vEquipo" hidden>
+    <div class="card">
+      <h2 class="card-title">Rendimiento del equipo</h2>
+      <div class="row eq-nav"><button type="button" class="chip camb" id="eqPrev" aria-label="Mes anterior">‹</button><b id="eqMes"></b><button type="button" class="chip camb" id="eqNext" aria-label="Mes siguiente">›</button></div>
+      <div class="mu" id="eqRes"></div>
+      <div id="eqLista" class="eq-lista"></div>
+      <div class="eq-total" id="eqTotal" hidden></div>
+    </div>
+    <div class="card" id="eqPagoCard" hidden>
+      <h2 class="sect" id="eqPagoTit">Anotar un pago</h2>
+      <div class="mu" id="eqPagoTxt"></div>
+      <div class="t-2">
+        <div><label for="eqMonto">Monto</label><input id="eqMonto" type="number" inputmode="decimal" min="0" placeholder="0"></div>
+        <div><label for="eqNota">Nota <span class="opt">(opcional)</span></label><input id="eqNota" maxlength="120" autocomplete="off" placeholder="Ej: Adelanto"></div>
+      </div>
+      <button type="button" class="btn" id="eqPagoOk">Anotar pago</button>
+      <button type="button" class="btn sec" id="eqPagoNo">Cancelar</button>
+      <div class="ok" id="eqPagoMsg"></div>
+    </div>
+    <div class="card">
+      <h2 class="card-title">Estadísticas del mes</h2>
+      <div class="eq-kpis" id="eqKpis"></div>
+      <h3 class="sect">Horarios con más turnos</h3>
+      <div id="eqHoras" class="eq-barras"></div>
+      <h3 class="sect">Lo que más deja</h3>
+      <div class="mu">Por servicio: cuánto facturó y cuánto deja cada hora de trabajo.</div>
+      <div id="eqServ" class="eq-serv"></div>
+    </div>
+  </div>
   <div id="vSorteo" hidden>
     <div class="card">
       <h2 class="card-title">Sorteos</h2>
@@ -797,8 +827,8 @@
 <div id="ticket"></div>
 <script>
   // Demo con datos de ejemplo (app/?demo): carga una base en memoria antes que la app.
-  if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="js/memoria.js?v=49"><\/script><script src="js/demo.js?v=49"><\/script>');
+  if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="js/memoria.js?v=50"><\/script><script src="js/demo.js?v=50"><\/script>');
 </script>
-<script type="module" src="js/app.js?v=49"></script>
+<script type="module" src="js/app.js?v=50"></script>
 </body>
 </html>

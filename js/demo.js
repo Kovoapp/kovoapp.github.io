@@ -94,6 +94,18 @@
     // Los barberos, la fidelización (cada 10 visitas, un corte gratis) y alguien en la lista de espera.
     [["Caro", "3329 455001"], ["Nico", "3329 455002"]].forEach(([nombre, telefono], i) => db.barberos.push({ id: id(), business_id: b, nombre, telefono, activo: true, position: i + 1, created_at: dia(50).toISOString() }));
     db.businesses[0].fidelidad = { visitas: 10, premio: "Un corte gratis" };
+    // La comisión de cada uno, y los turnos atendidos del último mes y medio (para el rendimiento del equipo).
+    db.barberos.forEach(x => { x.comision = x.nombre === "Caro" ? 45 : 40 });
+    const gente = ["Lucía Fernández", "Martín Gómez", "Sofía Pérez", "Tomás Díaz", "Ana Martínez", "Lucas Romero", "Florencia Ríos", "Camila Sosa", "Pedro Alonso", "Julieta Vera", "Bruno Sosa", "Mica Ledesma"];
+    const servDe = { Caro: [["Corte de dama", 45], ["Color", 120], ["Mechas", 150], ["Peinado", 60]], Nico: [["Corte de caballero", 30], ["Barba", 30], ["Corte de caballero", 30]] };
+    for (let d = 1; d <= 45; d++) {
+      const f = dia(d); if (f.getDay() === 0) continue;
+      ["Caro", "Nico"].forEach(quien => { const n = quien === "Caro" ? 2 + Math.floor(azar() * 2) : 3 + Math.floor(azar() * 3);
+        for (let j = 0; j < n; j++) { const [servicio, minutos] = servDe[quien][Math.floor(azar() * servDe[quien].length)], hh = 9 + j * 2 + Math.floor(azar() * 2);
+          const falta = azar() < 0.06;
+          db.turnos.push({ id: id(), business_id: b, day: iso(f), hora: String(hh).padStart(2, "0") + ":00", minutos, cliente: gente[Math.floor(azar() * gente.length)], telefono: "", servicio, precio: precio(servicio), atiende: quien, nota: "", estado: falta ? "no_vino" : "atendido", sale_id: falta ? null : id(), propina: !falta && azar() < 0.3 ? 1000 * (1 + Math.floor(azar() * 3)) : 0, created_at: f.toISOString(), created_by: user.id }) } });
+    }
+    db.pagos_equipo.push({ id: id(), business_id: b, atiende: "Nico", day: iso(dia(0)).slice(0, 8) + "01", monto: 50000, nota: "Adelanto", created_at: new Date().toISOString(), created_by: user.id });
     // El almuerzo bloqueado de lunes a sábado, y cuánto dura cada servicio.
     db.bloqueos.push({ id: id(), business_id: b, shop_id: null, atiende: "", day: null, dias: [1, 2, 3, 4, 5, 6], hora: "13:00", minutos: 60, motivo: "Almuerzo", created_at: dia(30).toISOString(), created_by: null });
     const durs = { "Color": 120, "Mechas": 150, "Peinado": 60, "Alisado": 180 };

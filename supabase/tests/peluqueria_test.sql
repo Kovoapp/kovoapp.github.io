@@ -156,3 +156,20 @@ reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000ba01');
 select pg_temp.check((select minutos = 60 from turnos where id = :'l1'), 'el turno dura lo que dura el servicio');
 reset role;
+
+-- La plata del equipo: comisión, propinas y pagos (solo el dueño o el encargado).
+select pg_temp.as_user('00000000-0000-0000-0000-00000000ba01');
+update barberos set comision = 40 where nombre = 'Juan';
+select pg_temp.falla($$update barberos set comision = 140 where nombre = 'Juan'$$, 'violates', 'la comisión va de 0 a 100');
+update turnos set propina = 1500 where id = :'l1';
+select pg_temp.falla(format($$update turnos set propina = -1 where id = %L$$, :'l1'), 'violates', 'la propina no puede ser negativa');
+insert into pagos_equipo (business_id, atiende, monto, nota) values (:'b_id', 'Juan', 20000, 'Adelanto');
+select pg_temp.check((select count(*) from pagos_equipo) = 1, 'el dueño anota lo que le pagó a Juan');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000ba02');
+select pg_temp.check((select count(*) from pagos_equipo) = 0, 'un cajero no ve lo que se le paga al equipo');
+select pg_temp.falla(format($$insert into pagos_equipo (business_id, atiende, monto) values (%L, 'Juan', 100)$$, :'b_id'), 'row-level security', 'ni lo anota');
+reset role;
+select pg_temp.as_anon();
+select pg_temp.falla('select count(*) from pagos_equipo', 'permission denied', 'sin cuenta no se leen los pagos al equipo');
+reset role;

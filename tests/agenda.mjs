@@ -111,9 +111,38 @@ await page.waitForSelector("#venta:not([hidden])");
 check((await page.textContent("#tCobroTxt")).includes("Sin turno") && (await page.textContent("#cart")).includes("Corte de caballero"), "va a la caja con el servicio");
 const r = await page.evaluate(() => window.__SB__.__db.turnos.find(t => t.cliente === "Sin turno"));
 check(r && r.atiende === "Nico" && r.day === new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10), "queda anotado como turno de hoy de Nico, para sus estadísticas");
+check((await page.textContent("#tPropTxt")) === "Propina para Nico", "al cobrar un turno se puede anotar la propina del profesional");
+await page.fill("#tPropina", "2000");
 await page.click("#enviar");
 await page.waitForFunction(() => window.__SB__.__db.turnos.find(t => t.cliente === "Sin turno").estado === "atendido");
-check(true, "al cobrar queda atendido");
+check(await page.evaluate(() => window.__SB__.__db.turnos.find(t => t.cliente === "Sin turno").propina === 2000), "al cobrar queda atendido, con su propina");
+
+// 6b. Equipo: cuánto factura cada uno, comisión, propinas, pagos y estadísticas
+await page.click("#tabTurnos");
+await page.click('#tVista .chip:text-is("Equipo")');
+await page.waitForSelector("#eqLista .eq-fila");
+const eq = await page.textContent("#eqLista");
+check(eq.includes("Caro") && eq.includes("Nico") && eq.includes("Comisión 45%") && /servicios? realizados?/.test(eq), "el rendimiento muestra a cada profesional con lo que facturó, sus servicios y su comisión");
+check(await page.isVisible("#eqTotal") && (await page.textContent("#eqTotal")).includes("Facturación del equipo"), "y la facturación del equipo");
+check(await page.$$eval("#eqKpis .eq-kpi", l => l.length) === 6 && (await page.textContent("#eqKpis")).includes("Ocupación de la agenda") && (await page.textContent("#eqKpis")).includes("Clientes que vuelven"), "tiene las estadísticas del mes");
+check(await page.$$eval("#eqHoras .eq-barra", l => l.length) > 0 && await page.$$eval("#eqServ .eq-top", l => l.length) > 0, "los horarios con más turnos y lo que más deja cada servicio");
+await page.click('#eqLista .eq-fila:has-text("Nico") .chip:has-text("Comisión")');
+await page.fill(".ov input", "50"); await page.click('.ov .chip:text-is("Aceptar")');
+await page.waitForFunction(() => window.__SB__.__db.barberos.find(b => b.nombre === "Nico").comision === 50);
+check((await page.textContent("#eqLista")).includes("Comisión 50%"), "se cambia la comisión de un profesional");
+await page.click('#eqLista .eq-fila:has-text("Caro") .chip:text-is("Anotar pago")');
+await page.waitForSelector("#eqPagoCard:not([hidden])");
+const debe = Number(await page.inputValue("#eqMonto"));
+check(debe > 0 && (await page.textContent("#eqPagoTxt")).includes("se le debe"), "anotar un pago propone lo que se le debe");
+await page.click("#eqPagoOk");
+await page.waitForFunction(() => window.__SB__.__db.pagos_equipo.some(p => p.atiende === "Caro"));
+await page.waitForFunction(() => document.querySelector('#eqLista .eq-fila') && [...document.querySelectorAll('#eqLista .eq-fila')].find(e => e.textContent.includes("Caro")).textContent.includes("a pagar $0"));
+check(true, "después del pago, a Caro no se le debe nada");
+await page.click("#eqPrev");
+await page.waitForFunction(() => document.getElementById("eqMes").textContent !== "");
+check(!(await page.textContent("#eqMes")).startsWith(new Date().toLocaleDateString("es-AR", { month: "long" }).replace(/^./, c => c.toUpperCase())), "se puede ver el mes anterior");
+await snap("equipo");
+await page.click('#tVista .chip:text-is("Agenda")');
 
 // 7. El link de turnos: usa la duración de los servicios, los bloqueos y el horario de cada uno
 const cli = await ctx.newPage(); cli.on("pageerror", e => errors.push(e.message));

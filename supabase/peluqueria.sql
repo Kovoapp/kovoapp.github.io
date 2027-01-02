@@ -129,6 +129,42 @@ create policy bloqueos_delete on public.bloqueos for delete using (public.is_mem
 revoke all on public.bloqueos from anon;
 grant select, insert, delete on public.bloqueos to authenticated;
 
+-- La plata del equipo: la comisión de cada profesional (% de lo que factura), las propinas de cada turno
+-- y lo que se le pagó a cada uno. Solo el dueño o el encargado ven y anotan los pagos.
+alter table public.barberos add column if not exists comision numeric;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'barberos_comision_check') then
+    alter table public.barberos add constraint barberos_comision_check check (comision is null or comision between 0 and 100);
+  end if;
+end $$;
+alter table public.turnos add column if not exists propina numeric not null default 0;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'turnos_propina_check') then
+    alter table public.turnos add constraint turnos_propina_check check (propina >= 0 and propina < 100000000);
+  end if;
+end $$;
+grant update (propina) on public.turnos to authenticated;
+create table if not exists public.pagos_equipo (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses (id) on delete cascade,
+  atiende text not null check (length(btrim(atiende)) between 1 and 60),
+  day date not null default current_date,
+  monto numeric not null check (monto > 0 and monto < 100000000),
+  nota text not null default '' check (length(nota) <= 120),
+  created_at timestamptz not null default now(),
+  created_by uuid default auth.uid() references auth.users (id)
+);
+create index if not exists pagos_equipo_business_day_idx on public.pagos_equipo (business_id, day);
+alter table public.pagos_equipo enable row level security;
+drop policy if exists pagos_equipo_select on public.pagos_equipo;
+create policy pagos_equipo_select on public.pagos_equipo for select using (public.is_manager(business_id));
+drop policy if exists pagos_equipo_insert on public.pagos_equipo;
+create policy pagos_equipo_insert on public.pagos_equipo for insert with check (public.is_manager(business_id) and created_by = auth.uid());
+drop policy if exists pagos_equipo_delete on public.pagos_equipo;
+create policy pagos_equipo_delete on public.pagos_equipo for delete using (public.is_manager(business_id));
+revoke all on public.pagos_equipo from anon;
+grant select, insert, delete on public.pagos_equipo to authenticated;
+
 -- Todo lo que ocupa la agenda de un día: los turnos, los bloqueos y las horas en que un profesional no trabaja.
 -- Un bloqueo de todos ocupa a cada profesional (o todos los lugares, si no hay profesionales).
 create or replace function public.agenda_ocupado(p_b uuid, p_day date)

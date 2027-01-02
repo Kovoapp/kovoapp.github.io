@@ -2,7 +2,7 @@
 // No aplica permisos: eso se prueba aparte en supabase/tests.
 window.crearMemoria = (opciones = {}) => {
   const uuid = () => crypto.randomUUID();
-  const db = { businesses: [], members: [], shops: [], payment_methods: [], clients: [], providers: [], products: [], sales: [], expenses: [], openings: [], invites: [], product_costs: [], sale_costs: [], fiados: [], turnos: [], notas: [], barberos: [], bloqueos: [], espera: [], planes: [], suscripciones: [], sorteos: [], sorteo_participantes: [], suggestions: [], platform_admins: [], platform_settings: [{ id: 1, founder_price: 15000, regular_price: 18000, founder_slots: 10, price_uy: 600, price_es: 15, pelu_ar: 80000, pelu_ar_1: 60000, pelu_uy: 4000, pelu_uy_1: 3000, pelu_es: 125, pelu_es_1: 100 }], fn_calls: [],
+  const db = { businesses: [], members: [], shops: [], payment_methods: [], clients: [], providers: [], products: [], sales: [], expenses: [], openings: [], invites: [], product_costs: [], sale_costs: [], fiados: [], turnos: [], notas: [], barberos: [], bloqueos: [], pagos_equipo: [], espera: [], planes: [], suscripciones: [], sorteos: [], sorteo_participantes: [], suggestions: [], platform_admins: [], platform_settings: [{ id: 1, founder_price: 15000, regular_price: 18000, founder_slots: 10, price_uy: 600, price_es: 15, pelu_ar: 80000, pelu_ar_1: 60000, pelu_uy: 4000, pelu_uy_1: 3000, pelu_es: 125, pelu_es_1: 100 }], fn_calls: [],
     signup_codes: [{ code: "PRUEBA01", note: "", created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 30 * 864e5).toISOString(), used_by: null }] };
   let session = opciones.session || null; const listeners = [];
   const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") };
@@ -16,8 +16,9 @@ window.crearMemoria = (opciones = {}) => {
     openings: () => ({}), product_costs: () => ({}), sale_costs: () => ({}),
     fiados: () => ({ id: uuid(), kind: "pago", day: today(), created_at: new Date().toISOString(), created_by: session && session.user.id }),
     notas: () => ({ id: uuid(), hecha: false, created_at: new Date().toISOString(), created_by: session && session.user.id }),
-    turnos: () => ({ id: uuid(), origen: "local", serie: null, suscripcion_id: null, shop_id: null, de_espera: false, avisado: false, confirmado: false, minutos: 30, telefono: "", servicio: "", precio: null, atiende: "", nota: "", estado: "pendiente", sale_id: null, created_at: new Date().toISOString(), created_by: session && session.user.id }),
-    barberos: () => ({ id: uuid(), telefono: "", shop_id: null, horario: null, activo: true, position: 0, created_at: new Date().toISOString() }),
+    turnos: () => ({ id: uuid(), origen: "local", serie: null, suscripcion_id: null, shop_id: null, de_espera: false, propina: 0, avisado: false, confirmado: false, minutos: 30, telefono: "", servicio: "", precio: null, atiende: "", nota: "", estado: "pendiente", sale_id: null, created_at: new Date().toISOString(), created_by: session && session.user.id }),
+    barberos: () => ({ id: uuid(), telefono: "", shop_id: null, horario: null, comision: null, activo: true, position: 0, created_at: new Date().toISOString() }),
+    pagos_equipo: () => ({ id: uuid(), nota: "", created_at: new Date().toISOString(), created_by: session && session.user.id }),
     bloqueos: () => ({ id: uuid(), shop_id: null, atiende: "", day: null, dias: null, motivo: "", created_at: new Date().toISOString(), created_by: session && session.user.id }),
     espera: () => ({ id: uuid(), telefono: "", nota: "", origen: "local", avisado: false, created_at: new Date().toISOString(), created_by: session && session.user.id }),
     planes: () => ({ id: uuid(), activo: true, dias: 30, cortes: null, created_at: new Date().toISOString() }),
