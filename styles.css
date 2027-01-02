@@ -277,13 +277,20 @@ textarea:focus{outline:none;border-color:var(--ac);box-shadow:0 0 0 3px var(--ac
 /* Suscripciones, sorteos y tienda */
 .t-vista{margin:0 0 12px;gap:6px}
 .t-vista .chip{flex:1 1 0;min-width:0;min-height:42px;padding:6px 4px;font-size:14px}
-.susc{position:relative;padding:12px;border:1px solid var(--bd);border-radius:14px;background:var(--bg)}
-.susc .t-c{font-weight:700;font-size:16px;padding-right:44px}
+.susc{position:relative;border:1px solid var(--bd);border-radius:12px;background:var(--bg)}
+.susc .s-fila{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;width:100%;padding:8px 12px;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:0}
+.susc .t-c{font-weight:700;font-size:15px;flex:1 1 auto;min-width:0}
+.susc .s-queda{font-size:14px;color:var(--mu);white-space:nowrap;font-variant-numeric:tabular-nums}
+.susc .s-det{padding:0 12px 12px}
 .susc .t-d{font-size:14px;color:var(--mu);margin-top:2px}
-.susc .t-x{position:absolute;top:6px;right:6px}
-.susc .t-a{display:flex;gap:6px;margin-top:8px}
+.susc .t-a{display:flex;gap:6px;margin-top:8px;align-items:center}
+.susc.abierta{border-color:var(--ac)}
+.s-filtros{margin:8px 0;gap:6px}
+.s-filtros .chip{flex:0 0 auto;min-height:34px;padding:4px 12px;font-size:14px}
+#sBuscaWrap{margin-bottom:8px}
+#vSusc .t-lista{gap:6px}
 .susc .t-a .chip{flex:1 1 0;min-width:0;min-height:40px;padding:6px 4px;font-size:14px}
-.susc .barra{height:8px;border-radius:99px;background:var(--bd);margin-top:8px;overflow:hidden}
+.susc .barra{display:block;flex:1 0 100%;height:5px;border-radius:99px;background:var(--bd);overflow:hidden}
 .susc .barra i{display:block;height:100%;background:var(--ac)}
 .susc.vence .barra i{background:#e0a100}
 .susc.vencida{opacity:.7}

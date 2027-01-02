@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=47">
+<link rel="stylesheet" href="styles.css?v=48">
 </head>
 <body>
 
@@ -595,9 +595,11 @@
     <div class="card">
       <h2 class="card-title">Suscripciones</h2>
       <div class="mu">Los clientes que pagan un plan por mes. Acá ves cuántos días y cortes le quedan a cada uno.</div>
-      <div class="mu t-res" id="sRes"></div>
-      <div id="sLista" class="t-lista"></div>
       <button type="button" class="btn" id="sNueva">+ Nueva suscripción</button>
+      <div class="mu t-res" id="sRes"></div>
+      <div class="row s-filtros" id="sFiltros" hidden></div>
+      <div id="sBuscaWrap" hidden><input id="sBusca" type="search" placeholder="Buscar suscripto por nombre o teléfono" autocomplete="off" aria-label="Buscar suscripto"></div>
+      <div id="sLista" class="t-lista"></div>
       <div class="note" id="sSinPlanes" hidden>Primero armá tus planes en Ajustes → Turnos → Planes para tus clientes (por ejemplo: "Mensual, 4 cortes, 30 días").</div>
     </div>
     <div class="card" id="sForm" hidden>
@@ -751,8 +753,8 @@
 <div id="ticket"></div>
 <script>
   // Demo con datos de ejemplo (app/?demo): carga una base en memoria antes que la app.
-  if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="js/memoria.js?v=47"><\/script><script src="js/demo.js?v=47"><\/script>');
+  if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="js/memoria.js?v=48"><\/script><script src="js/demo.js?v=48"><\/script>');
 </script>
-<script type="module" src="js/app.js?v=47"></script>
+<script type="module" src="js/app.js?v=48"></script>
 </body>
 </html>

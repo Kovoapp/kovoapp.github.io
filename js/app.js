@@ -1280,7 +1280,7 @@ function abrirVistaT() {
     b.onclick = () => { tVista = k; abrirVistaT() }; box.appendChild(b);
   });
   $("vAgenda").hidden = tVista !== "agenda"; $("vSusc").hidden = tVista !== "susc"; $("vSorteo").hidden = tVista !== "sorteo";
-  if (tVista === "agenda") cargarTurnos(); else if (tVista === "susc") cargarSusc(true); else cargarSorteos();
+  if (tVista === "agenda") cargarTurnos(); else if (tVista === "susc") { sFiltro = null; sVer = 30; sAbierta = null; cargarSusc(true) } else cargarSorteos();
 }
 const difDias = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5);
 // Cuánto le queda a una suscripción en un día: días, cortes y si sigue vigente.
@@ -1298,8 +1298,10 @@ async function leerSusc() {
   if (error) { suscs = []; return error }
   suscs = data || []; usos = {};
   if (suscs.length) {
-    const r = await sb.from("turnos").select("id,suscripcion_id").eq("business_id", biz.id).in("suscripcion_id", suscs.map(s => s.id));
-    (r.data || []).forEach(t => { usos[t.suscripcion_id] = (usos[t.suscripcion_id] || 0) + 1 });
+    // De a 100, para que la consulta no se haga enorme con cientos de suscriptos.
+    const ids = suscs.map(s => s.id), partes = [];
+    for (let i = 0; i < ids.length; i += 100) partes.push(sb.from("turnos").select("id,suscripcion_id").eq("business_id", biz.id).in("suscripcion_id", ids.slice(i, i + 100)));
+    (await Promise.all(partes)).forEach(r => (r.data || []).forEach(t => { usos[t.suscripcion_id] = (usos[t.suscripcion_id] || 0) + 1 }));
   }
   return null;
 }
@@ -1307,46 +1309,70 @@ async function cargarSusc(pintar) {
   const err = await leerSusc();
   if (pintar) pintaSusc(err);
 }
+// Filtro, búsqueda y cuántas se ven: con cientos de suscriptos, la lista es compacta y se abre cada una.
+let sFiltro = null, sBusca = "", sVer = 30, sAbierta = null;
+const S_FILTROS = [["vence", "Por vencer"], ["activa", "Activas"], ["cobrar", "Sin cobrar"], ["vencida", "Vencidas"], ["todas", "Todas"]];
 function pintaSusc(err) {
   const box = $("sLista"); box.innerHTML = "";
   const act = planes.filter(p => p.activo !== false);
   $("sSinPlanes").hidden = !!act.length; $("sNueva").hidden = !act.length;
-  if (err) { $("sRes").textContent = sinRed(err) ? "Sin internet: las suscripciones se ven cuando vuelva la conexión." : errMsg(err); $("sRes").classList.add("err"); return }
-  $("sRes").classList.remove("err");
+  if (err) { $("sRes").textContent = sinRed(err) ? "Sin internet: las suscripciones se ven cuando vuelva la conexión." : errMsg(err); $("sRes").classList.add("err"); $("sFiltros").hidden = $("sBuscaWrap").hidden = true; return }
+  $("sRes").classList.remove("err"); $("sRes").textContent = "";
   const conE = suscs.map(s => ({ s, e: estadoSusc(s) })).sort((a, b) => (b.e.activa - a.e.activa) || a.s.hasta.localeCompare(b.s.hasta));
-  const n = conE.filter(x => x.e.activa).length, v = conE.filter(x => x.e.vence).length;
-  $("sRes").textContent = conE.length ? plural(n, "activa") + (v ? " · " + v + " por vencer" : "") : "";
+  const sinCobrar = x => !x.s.sale_id && num(x.s.precio) > 0;
+  const de = { vence: x => x.e.vence, activa: x => x.e.activa, cobrar: sinCobrar, vencida: x => !x.e.activa, todas: () => true };
+  const cuenta = Object.fromEntries(S_FILTROS.map(([k]) => [k, conE.filter(de[k]).length]));
+  $("sFiltros").hidden = $("sBuscaWrap").hidden = !conE.length;
   if (!conE.length) { box.innerHTML = '<div class="mu">Todavía no hay suscripciones.</div>'; return }
-  conE.forEach(({ s, e }) => {
-    const d = document.createElement("div"); d.className = "susc" + (e.vence ? " vence" : "") + (e.activa ? "" : " vencida");
-    const c = document.createElement("div"); c.className = "t-c"; c.textContent = s.cliente + " ";
+  if (!sFiltro || (!cuenta[sFiltro] && !sBusca)) sFiltro = cuenta.vence ? "vence" : cuenta.activa ? "activa" : "todas";
+  const fb = $("sFiltros"); fb.innerHTML = "";
+  S_FILTROS.forEach(([k, txt]) => { if (!cuenta[k] && k !== "todas" && k !== "activa") return;
+    const b = document.createElement("button"); b.type = "button"; b.className = "chip" + (sFiltro === k ? " on" : "");
+    b.textContent = txt + " (" + cuenta[k] + ")"; b.onclick = () => { sFiltro = k; sVer = 30; sBusca = $("sBusca").value = ""; pintaSusc() }; fb.appendChild(b) });
+  const q = sBusca.trim().toLowerCase(), qd = q.replace(/\D/g, "");
+  // Buscando, se busca en todas, no solo en el filtro elegido.
+  const lista = conE.filter(x => q ? (x.s.cliente.toLowerCase().includes(q) || (qd.length >= 3 && String(x.s.telefono || "").replace(/\D/g, "").includes(qd))) : de[sFiltro](x));
+  if (!lista.length) { box.innerHTML = '<div class="mu"></div>'; box.firstChild.textContent = q ? "Ningún suscripto se llama así." : "No hay suscripciones acá."; return }
+  lista.slice(0, sVer).forEach(({ s, e }) => {
+    const d = document.createElement("div"); d.className = "susc" + (e.vence ? " vence" : "") + (e.activa ? "" : " vencida") + (sAbierta === s.id ? " abierta" : "");
+    const fila = document.createElement("button"); fila.type = "button"; fila.className = "s-fila"; fila.setAttribute("aria-expanded", sAbierta === s.id);
+    const c = document.createElement("span"); c.className = "t-c"; c.textContent = s.cliente + " ";
     c.appendChild(pill(s.plan_nombre, e.activa ? "ok" : "off"));
-    if (!s.sale_id && num(s.precio) > 0) { c.appendChild(document.createTextNode(" ")); c.appendChild(pill("Sin cobrar", "no")) }
-    d.appendChild(c);
+    if (sinCobrar({ s })) { c.appendChild(document.createTextNode(" ")); c.appendChild(pill("Sin cobrar", "no")) }
+    const r = document.createElement("span"); r.className = "s-queda";
+    r.textContent = e.activa ? (e.quedanC === null ? "∞" : e.quedanC + (e.quedanC === 1 ? " corte" : " cortes")) + " · " + e.quedanD + " d" : "Vencida";
+    fila.append(c, r);
+    const barra = document.createElement("span"); barra.className = "barra"; const i = document.createElement("i");
+    i.style.width = Math.round(100 * (s.cortes ? (e.quedanC || 0) / s.cortes : e.quedanD / e.total)) + "%"; barra.appendChild(i); fila.appendChild(barra);
+    fila.onclick = () => { sAbierta = sAbierta === s.id ? null : s.id; pintaSusc() };
+    d.appendChild(fila);
+    const det = document.createElement("div"); det.className = "s-det"; det.hidden = sAbierta !== s.id;
     const l1 = document.createElement("div"); l1.className = "t-d";
     l1.textContent = e.activa ? (e.quedanC === null ? "C" + queda(s, e).slice(1) : "Le " + queda(s, e)) + " · vence el " + toAR(s.hasta).slice(0, 5) : "Vencida" + (s.hasta < hoy() ? " el " + toAR(s.hasta).slice(0, 5) : ": ya usó los " + s.cortes + " cortes");
     const l2 = document.createElement("div"); l2.className = "t-d";
-    l2.textContent = (s.cortes ? e.usados + " de " + s.cortes + " cortes usados" : plural(e.usados, "corte") + " usado" + (e.usados === 1 ? "" : "s")) + " · " + fmt(s.precio);
-    const barra = document.createElement("div"); barra.className = "barra"; const i = document.createElement("i");
-    i.style.width = Math.round(100 * (s.cortes ? (e.quedanC || 0) / s.cortes : e.quedanD / e.total)) + "%"; barra.appendChild(i);
-    d.append(l1, l2, barra);
-    const x = document.createElement("div"); x.className = "t-x";
-    x.appendChild(delBtn(async () => {
-      if (!await ask("¿Borrar la suscripción de " + s.cliente + "? Los turnos que usó quedan en la agenda.")) return;
-      const { error } = await sb.from("suscripciones").delete().eq("id", s.id);
-      if (error) return aviso(errMsg(error));
-      toast("Suscripción borrada"); cargarSusc(true);
-    }, "Borrar suscripción")); d.appendChild(x);
+    l2.textContent = (s.cortes ? e.usados + " de " + s.cortes + " cortes usados" : plural(e.usados, "corte") + " usado" + (e.usados === 1 ? "" : "s")) + " · " + fmt(s.precio) + (s.telefono ? " · " + s.telefono : "");
+    det.append(l1, l2);
     const ac = document.createElement("div"); ac.className = "t-a";
     const btn = (txt, fn, on) => { const b = document.createElement("button"); b.type = "button"; b.className = "chip" + (on ? " on" : " camb"); b.textContent = txt; b.onclick = fn; ac.appendChild(b) };
-    if (!s.sale_id && num(s.precio) > 0) btn("Cobrar", () => cobrarSusc(s), true);
+    if (sinCobrar({ s })) btn("Cobrar", () => cobrarSusc(s), true);
     const txt = e.activa
       ? `¡Hola ${s.cliente}! Te cuento cómo va tu plan ${s.plan_nombre} en ${biz.name}: te ${queda(s, e)} (vence el ${toAR(s.hasta).slice(0, 5)}). ¿Te reservo un turno?`
       : `¡Hola ${s.cliente}! Se terminó tu plan ${s.plan_nombre} en ${biz.name}. ¿Lo renovamos? Son ${fmt(s.precio)}.`;
     const wa = waLink(s.telefono, txt); if (wa) btn("WhatsApp", () => window.open(wa, "_blank", "noopener"));
-    if (!e.activa || e.vence) btn("Renovar", () => abrirSusc(s), e.activa ? false : !(!s.sale_id && num(s.precio) > 0));
-    d.appendChild(ac); box.appendChild(d);
+    if (!e.activa || e.vence) btn("Renovar", () => abrirSusc(s), e.activa ? false : !sinCobrar({ s }));
+    ac.appendChild(delBtn(async () => {
+      if (!await ask("¿Borrar la suscripción de " + s.cliente + "? Los turnos que usó quedan en la agenda.")) return;
+      const { error } = await sb.from("suscripciones").delete().eq("id", s.id);
+      if (error) return aviso(errMsg(error));
+      toast("Suscripción borrada"); cargarSusc(true);
+    }, "Borrar suscripción"));
+    det.appendChild(ac); d.appendChild(det); box.appendChild(d);
   });
+  if (lista.length > sVer) {
+    const m = document.createElement("button"); m.type = "button"; m.className = "linkbtn"; m.id = "sMas";
+    m.textContent = "Ver " + Math.min(30, lista.length - sVer) + " más (quedan " + (lista.length - sVer) + ")";
+    m.onclick = () => { sVer += 30; pintaSusc() }; box.appendChild(m);
+  }
 }
 function abrirSusc(de) {
   const act = planes.filter(p => p.activo !== false);
@@ -1518,6 +1544,7 @@ function pintaPlanes() {
 }
 function wireClientes() {
   $("sNueva").onclick = () => abrirSusc(null);
+  $("sBusca").oninput = () => { sBusca = $("sBusca").value; sVer = 30; pintaSusc() };
   $("sCancelar").onclick = () => { $("sForm").hidden = true };
   $("sGuardar").onclick = guardarSusc;
   dateField("sdesde", "date", resumenSusc);
@@ -2328,7 +2355,7 @@ async function leerImport(file) {
   const box = $("pimpRes"); box.textContent = "Leyendo " + file.name + "…"; importar = null;
   let res;
   try {
-    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=47");
+    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=48");
     res = armarProductos(await leerPlanilla(file));
   } catch (e) {
     box.innerHTML = ""; const d = document.createElement("div"); d.className = "imp-err";
