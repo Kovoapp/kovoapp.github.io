@@ -53,6 +53,11 @@ function errMsg(e) {
   if (/turnos/.test(m) && /column|schema cache|PGRST20[45]|does not exist|relation/i.test(m)) return "Falta actualizar la base de datos para usar los turnos (supabase/turnos.sql).";
   if (/pais/.test(m) && /column|schema cache|PGRST204|does not exist/i.test(m)) return "Falta actualizar la base de datos para elegir el país (correr de nuevo supabase/reservas.sql).";
   if (/fiado/.test(m) && /column|schema cache|PGRST204|does not exist/i.test(m)) return "Falta actualizar la base de datos para usar el fiado (supabase/fiado.sql).";
+  if (/limite_profesionales/.test(m)) return "Tu plan no permite más profesionales. Cambiá de plan en Ajustes → Mi plan.";
+  if (/excede_profesionales/.test(m)) return "Tenés más profesionales de los que permite ese plan. Desactivá alguno o elegí otro plan.";
+  if (/excede_locales/.test(m)) return "Tenés más locales de los que permite ese plan. Elegí Premium para tener varios locales.";
+  if (/suscripcion_activa/.test(m)) return "Tu suscripción está activa: el cambio de plan se hace con " + (typeof proveedor === "function" ? proveedor() : "Mercado Pago") + ". Probá de nuevo.";
+  if (/(nivel|niveles)/.test(m) && /column|schema cache|PGRST20[2-5]|does not exist|function/i.test(m)) return "Falta actualizar la base de datos para los planes (supabase/planes-kovo.sql).";
   if (/invalid_invite/.test(m)) return "Ese código no existe, ya se usó o venció. Pedí uno nuevo.";
   if (/duplicate key|unique/i.test(m)) return "Ya existe uno con ese nombre o código.";
   // Lo que no reconocemos va con el detalle, para poder saber qué pasó.
@@ -363,6 +368,7 @@ async function renderPlan() {
     detalle = `No se pueden anotar ventas. Suscribite por ${$p} por mes para seguir; tus datos están guardados.`;
   }
   $("planEstado").textContent = estado; $("planDetalle").textContent = detalle;
+  pintaNiveles(pesos);
   $("planSuscribir").hidden = !suscribir; $("planCancel").hidden = !cancelar;
   if (!$("planEmail").value) $("planEmail").placeholder = user.email || "tu@email.com";
   revisarPago();
@@ -413,6 +419,66 @@ async function cancelarSuscripcion() {
     return aviso("No se pudo cancelar. Probá de nuevo o cancelala desde tu cuenta de " + proveedor() + "." + (motivo ? ` (detalle: ${motivo})` : ""));
   }
   toast("Suscripción cancelada"); reloadRefs();
+}
+
+// Planes de peluquería: qué incluye cada uno.
+const NIVELES = {
+  esencial: { nombre: "Esencial", det: "1 profesional · agenda y turnos online · caja · clientes frecuentes" },
+  profesional: { nombre: "Profesional", det: "Hasta 5 profesionales · señas y recordatorios · comisiones · estadísticas" },
+  premium: { nombre: "Premium", det: "Profesionales y locales sin límite · informes avanzados · soporte prioritario" },
+};
+let nivelesCfg = null;
+async function pintaAdmNiveles(ps) {
+  const box = $("admNiveles"); box.innerHTML = "";
+  if (!ps || !ps.niveles) { box.textContent = "Para tener los tres planes, corré supabase/planes-kovo.sql en Supabase."; box.className = "mu"; return }
+  box.className = "";
+  for (const p of ["AR", "UY", "ES"]) {
+    const r = document.createElement("div"); r.className = "row"; r.style.cssText = "flex-wrap:nowrap;align-items:flex-end";
+    const campo = (id, tit, val) => { const d = document.createElement("div"); d.style.flex = "1"; d.innerHTML = '<div class="mu"></div><input type="number" inputmode="decimal" step="0.01">'; d.firstChild.textContent = tit; d.lastChild.id = id; d.lastChild.value = val ?? ""; r.append(d) };
+    for (const k of Object.keys(NIVELES)) campo("admN" + p + k, (k === "esencial" ? PAISES[p] + ": " : "") + NIVELES[k].nombre, ps.niveles[p] && ps.niveles[p][k]);
+    campo("admN" + p + "desc", "% 1er mes", ps.niveles_desc && ps.niveles_desc[p]);
+    box.append(r);
+  }
+}
+async function pintaNiveles(pesos) {
+  const box = $("planNiveles");
+  box.hidden = true;
+  if (!esPelu() || !biz.nivel || biz.plan === "free") return;
+  if (!nivelesCfg) {
+    const { data, error } = await sb.from("platform_settings").select("niveles").eq("id", 1).single();
+    if (error || !data || !data.niveles) return;
+    nivelesCfg = data.niveles;
+  }
+  const precios = nivelesCfg[paisBiz()] || nivelesCfg.AR || {};
+  box.innerHTML = "";
+  for (const k of Object.keys(NIVELES)) {
+    const n = NIVELES[k], b = document.createElement("button");
+    b.type = "button"; b.className = "nivel" + (biz.nivel === k ? " on" : ""); b.dataset.nivel = k;
+    b.innerHTML = '<div class="nt"><span></span><span class="np"></span></div><div class="nd"></div>';
+    b.querySelector(".nt span").textContent = n.nombre;
+    if (biz.nivel === k) { const t = document.createElement("span"); t.className = "tag"; t.textContent = "Tu plan"; b.querySelector(".nt span").append(t) }
+    b.querySelector(".np").textContent = precios[k] != null ? pesos(precios[k]) + " por mes" : "";
+    b.querySelector(".nd").textContent = n.det;
+    b.onclick = () => elegirNivel(k, precios[k] != null ? pesos(precios[k]) : "");
+    box.append(b);
+  }
+  box.hidden = false;
+}
+async function elegirNivel(k, precio) {
+  if (k === biz.nivel) return;
+  const n = NIVELES[k].nombre;
+  if (biz.mp_status === "authorized") {
+    if (!await ask("¿Pasar al plan " + n + "? Desde el próximo cobro, " + proveedor() + " te cobra " + precio + " por mes.")) return;
+    const { data, error } = await sb.functions.invoke("mp-suscribir", { body: { business_id: biz.id, action: "cambiar_plan", nivel: k } });
+    if (error || !data || !data.ok) {
+      let m = (data && data.error) || ""; try { m = m || (await error.context.json()).error || "" } catch { }
+      return aviso(/excede_/.test(m) ? errMsg(m) : "No se pudo cambiar el plan con " + proveedor() + ". Probá de nuevo en un momento.");
+    }
+  } else {
+    const { error } = await sb.rpc("elegir_nivel", { p_business: biz.id, p_nivel: k });
+    if (error) return aviso(errMsg(error));
+  }
+  toast("Listo, tu plan es " + n); reloadRefs();
 }
 
 async function loadRefs(b) {
@@ -2186,7 +2252,7 @@ async function cargarAdmin() {
   adminNegocios = negocios;
   const { data: ps } = await sb.from("platform_settings").select("*").eq("id", 1).single();
   if (ps) { $("admSlots").value = ps.founder_slots; $("admFounder").value = ps.founder_price; $("admRegular").value = ps.regular_price; $("admUy").value = ps.price_uy ?? ""; $("admEs").value = ps.price_es ?? "";
-    [["admPAr", "pelu_ar"], ["admPAr1", "pelu_ar_1"], ["admPUy", "pelu_uy"], ["admPUy1", "pelu_uy_1"], ["admPEs", "pelu_es"], ["admPEs1", "pelu_es_1"]].forEach(([i, c]) => $(i).value = ps[c] ?? "") }
+    pintaAdmNiveles(ps) }
   const box = $("adminCodes"); box.innerHTML = "";
   (cs.data || []).forEach(sc => {
     const r = document.createElement("div"); r.className = "item";
@@ -2355,7 +2421,7 @@ async function leerImport(file) {
   const box = $("pimpRes"); box.textContent = "Leyendo " + file.name + "…"; importar = null;
   let res;
   try {
-    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=48");
+    const { leerPlanilla, armarProductos } = await import("./planilla.js?v=49");
     res = armarProductos(await leerPlanilla(file));
   } catch (e) {
     box.innerHTML = ""; const d = document.createElement("div"); d.className = "imp-err";
@@ -2674,6 +2740,8 @@ function wireOnce() {
   };
   $("cshopAdd").onclick = async () => {
     const n = $("cshopNew").value.trim(); if (!n) return;
+    const lim = esPelu() && biz.nivel && biz.nivel !== "premium" ? 1 : 0;
+    if (lim && shops.filter(s => s.kind === "retail").length >= lim) return aviso("Tu plan " + NIVELES[biz.nivel].nombre + " permite un solo local. Para sumar locales, elegí Premium en Ajustes → Mi plan.");
     const { error } = await sb.from("shops").insert({ business_id: biz.id, name: n, kind: "retail", position: shops.length + 1 });
     if (error) return aviso(errMsg(error));
     $("cshopNew").value = ""; reloadRefs();
@@ -2690,12 +2758,17 @@ function wireOnce() {
   $("admPrecios").onclick = async () => {
     const v = { founder_slots: parseInt($("admSlots").value), founder_price: parseFloat($("admFounder").value), regular_price: parseFloat($("admRegular").value) };
     if (!(v.founder_slots >= 0 && v.founder_price > 0 && v.regular_price > 0)) return aviso("Revisá los precios.");
-    // Los precios de Uruguay y España van solo si la base ya los tiene (supabase/cobro-pais.sql).
-    const pel = ["admPAr", "admPAr1", "admPUy", "admPUy1", "admPEs", "admPEs1"], col = ["pelu_ar", "pelu_ar_1", "pelu_uy", "pelu_uy_1", "pelu_es", "pelu_es_1"];
-    if (pel.some(i => $(i).value !== "")) {
-      pel.forEach((i, k) => v[col[k]] = parseFloat($(i).value));
-      if (!col.every(c => v[c] > 0)) return aviso("Revisá los precios de peluquería: completá los seis.");
-      if (v.pelu_ar_1 > v.pelu_ar || v.pelu_uy_1 > v.pelu_uy || v.pelu_es_1 > v.pelu_es) return aviso("En peluquería, el primer mes no puede costar más que el precio normal.");
+    // Los planes de peluquería van solo si la base ya los tiene (supabase/planes-kovo.sql).
+    if ($("admNiveles").childElementCount) {
+      const niveles = {}, desc = {};
+      for (const p of ["AR", "UY", "ES"]) {
+        niveles[p] = {};
+        for (const k of Object.keys(NIVELES)) niveles[p][k] = parseFloat($("admN" + p + k).value);
+        desc[p] = parseFloat($("admN" + p + "desc").value);
+        if (!Object.values(niveles[p]).every(x => x > 0)) return aviso("Revisá los precios de los planes de " + PAISES[p] + ".");
+        if (!(desc[p] >= 0 && desc[p] < 100)) return aviso("El descuento del primer mes va de 0 a 99%.");
+      }
+      v.niveles = niveles; v.niveles_desc = desc;
     }
     if ($("admUy").value !== "" || $("admEs").value !== "") {
       v.price_uy = parseFloat($("admUy").value); v.price_es = parseFloat($("admEs").value);

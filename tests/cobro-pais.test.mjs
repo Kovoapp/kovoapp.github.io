@@ -8,9 +8,9 @@ const check = (ok, msg) => { console.log((ok ? "ok   " : "FAIL ") + msg); if (!o
 const env = { SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "sb_secret_x", MP_ACCESS_TOKEN: "AR-TOKEN", MP_ACCESS_TOKEN_UY: "UY-TOKEN", PADDLE_API_KEY: "pdl_test", PADDLE_PRODUCT_ID: "pro_kovo" };
 const B = "11111111-2222-3333-4444-555555555555";
 
-function falso({ pais = "UY", cobro = null, precio = 600, trial = Date.now() + 5 * 864e5, sub = {}, tx = {}, intro = false, preId = "sub-1" } = {}) {
+function falso({ pais = "UY", cobro = null, precio = 600, trial = Date.now() + 5 * 864e5, sub = {}, tx = {}, intro = false, preId = "sub-1", turnos = true, excede = null, status = "authorized" } = {}) {
   const calls = [];
-  const biz = { id: B, name: "Pelu Flor", trial_ends_at: new Date(trial).toISOString(), mp_preapproval_id: preId, mp_status: "authorized", pais, cobro_pais: cobro, intro_price: intro };
+  const biz = { id: B, name: "Pelu Flor", trial_ends_at: new Date(trial).toISOString(), mp_preapproval_id: preId, mp_status: status, pais, cobro_pais: cobro, intro_price: intro, turnos };
   const fetch = async (url, opts = {}) => {
     const body = opts.body ? JSON.parse(opts.body) : null;
     calls.push({ url, method: opts.method || "GET", body, headers: opts.headers });
@@ -21,6 +21,9 @@ function falso({ pais = "UY", cobro = null, precio = 600, trial = Date.now() + 5
     if (url.endsWith("/rpc/subscription_price")) return ok(precio);
     if (/\/rpc\/(mp_attach|mp_apply|mp_pay_month|mp_set_price)$/.test(url)) return ok(true);
     if (url.endsWith("/rpc/precio_normal")) return ok(125);
+    if (url.endsWith("/rpc/nivel_excede")) return ok(excede);
+    if (url.endsWith("/rpc/nivel_precio")) return ok(body.p_primero ? 55 : body.p_pais === "ES" ? 69 : 2290);
+    if (url.endsWith("/rpc/nivel_aplicar")) return ok(null);
     if (url === "https://api.mercadopago.com/preapproval") return ok({ id: "pre-uy", init_point: "https://mp.uy/pre-uy" });
     if (url === "https://api.mercadopago.com/checkout/preferences") return ok({ id: "pref-uy", init_point: "https://mp.uy/pref" });
     if (url.includes("api.mercadopago.com/preapproval/")) return ok({ id: "pre-uy", status: "authorized", external_reference: B, next_payment_date: "2027-01-20T10:00:00.000-03:00", summarized: { charged_quantity: 0 } });
@@ -123,6 +126,32 @@ const pide = (f, action) => crearSuscripcion({ env, fetch: f.fetch, authHeader: 
   const hex = [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(`${t}:${raw}`)))].map(x => x.toString(16).padStart(2, "0")).join("");
   check(await firmaValida(raw, `ts=${t};h1=${hex}`, sec), "acepta un aviso firmado por Paddle");
   check(!await firmaValida(raw + " ", `ts=${t};h1=${hex}`, sec) && !await firmaValida(raw, `ts=${t - 3600};h1=${hex}`, sec), "rechaza uno cambiado o viejo");
+}
+{ // Cambiar de plan con la suscripción activa en Uruguay: cambia el monto en Mercado Pago, en pesos uruguayos
+  const f = falso({ cobro: "UY" });
+  const out = await crearSuscripcion({ env, fetch: f.fetch, authHeader: "Bearer x", body: { business_id: B, action: "cambiar_plan", nivel: "profesional" } });
+  const put = f.calls.find(c => c.method === "PUT" && c.url.includes("/preapproval/"));
+  const ap = llamado(f.calls, "/rpc/nivel_aplicar");
+  check(out.status === 200 && put && put.body.auto_recurring.transaction_amount === 2290 && put.body.auto_recurring.currency_id === "UYU" && put.headers.Authorization === "Bearer UY-TOKEN", "cambiar de plan en Uruguay pasa la suscripción a $U 2.290");
+  check(ap && ap.body.p_nivel === "profesional" && ap.body.p_price === 2290 && ap.body.p_intro === false, "y lo guarda en el negocio");
+}
+{ // Si todavía no pagó el primer mes, sigue con el descuento; en España cambia el precio en Paddle sin cobrar ahora
+  const f = falso({ pais: "ES", cobro: "ES", intro: true });
+  const out = await crearSuscripcion({ env, fetch: f.fetch, authHeader: "Bearer x", body: { business_id: B, action: "cambiar_plan", nivel: "profesional" } });
+  const patch = f.calls.find(c => c.method === "PATCH" && c.url.endsWith("/subscriptions/sub-1"));
+  check(out.status === 200 && patch && patch.body.items[0].price.unit_price.amount === "5500" && patch.body.proration_billing_mode === "do_not_bill", "en España cambia a 55 € (primer mes) en Paddle, sin cobrar ahora");
+  check(llamado(f.calls, "/rpc/nivel_aplicar").body.p_intro === true, "y sigue marcado el descuento del primer mes");
+}
+{ // No deja bajar a un plan si tiene más profesionales de los que permite, ni cambiar sin suscripción
+  const f = falso({ cobro: "UY", excede: "profesionales" });
+  const out = await crearSuscripcion({ env, fetch: f.fetch, authHeader: "Bearer x", body: { business_id: B, action: "cambiar_plan", nivel: "esencial" } });
+  check(out.status === 409 && out.body.error === "excede_profesionales" && !f.calls.some(c => c.method === "PUT"), "no baja a Esencial si tiene más profesionales");
+  const f2 = falso({ cobro: "UY", status: "pending" });
+  const o2 = await crearSuscripcion({ env, fetch: f2.fetch, authHeader: "Bearer x", body: { business_id: B, action: "cambiar_plan", nivel: "premium" } });
+  check(o2.status === 400 && o2.body.error === "sin_suscripcion", "sin suscripción activa, el plan se elige desde la app");
+  const f3 = falso({ cobro: "UY", turnos: false });
+  const o3 = await crearSuscripcion({ env, fetch: f3.fetch, authHeader: "Bearer x", body: { business_id: B, action: "cambiar_plan", nivel: "premium" } });
+  check(o3.status === 400 && o3.body.error === "solo_peluqueria", "los comercios no tienen planes");
 }
 if (fails.length) { console.log(`\n${fails.length} fallaron`); process.exit(1) }
 console.log("\nTodo bien");

@@ -7,6 +7,21 @@
 const SITIO = "https://appkovo.com/";
 const res = (status, body) => ({ status, body });
 
+// Revisa un cambio de plan de peluquería y calcula el precio nuevo. Lo usan Mercado Pago y Paddle.
+// Si todavía no pagó el primer mes, sigue con el descuento.
+export async function cambioDePlan(db, biz, body, pais) {
+  const nivel = body && body.nivel;
+  if (!["esencial", "profesional", "premium"].includes(nivel)) return { status: 400, error: "nivel_invalido" };
+  if (!biz.turnos) return { status: 400, error: "solo_peluqueria" };
+  if (!biz.mp_preapproval_id || biz.mp_status !== "authorized") return { status: 400, error: "sin_suscripcion" };
+  const excede = await db("/rest/v1/rpc/nivel_excede", { method: "POST", body: { b: biz.id, p_nivel: nivel } });
+  if (excede) return { status: 409, error: "excede_" + excede };
+  const intro = !!biz.intro_price;
+  const precio = Number(await db("/rest/v1/rpc/nivel_precio", { method: "POST", body: { p_pais: pais, p_nivel: nivel, p_primero: intro } }));
+  if (!(precio > 0)) return { status: 500, error: "sin_precio" };
+  return { nivel, precio, intro };
+}
+
 function cliente(env, fetchFn) {
   const api = env.PADDLE_SANDBOX === "1" ? "https://sandbox-api.paddle.com" : "https://api.paddle.com";
   return async (path, opts = {}) => {
@@ -51,6 +66,20 @@ export async function crear({ env, fetch: fetchFn, db, biz, user, body }) {
     if (actual && actual.status !== "canceled") s = estado((await pd(path + "/cancel", { method: "POST", body: { effective_from: "immediately" } })).status);
     await db("/rest/v1/rpc/mp_apply", { method: "POST", body: { p_business: b, p_preapproval: biz.mp_preapproval_id, p_status: s, p_next: null } });
     return res(200, { ok: true, status: s });
+  }
+
+  // Cambiar de plan: el próximo cobro ya va con el precio nuevo, sin cobrar nada ahora.
+  if (body.action === "cambiar_plan") {
+    const c = await cambioDePlan(db, biz, body, "ES");
+    if (c.error) return res(c.status, { error: c.error });
+    const path = `/subscriptions/${encodeURIComponent(biz.mp_preapproval_id)}`;
+    const sub = await pd(path), it = sub && sub.items && sub.items[0];
+    await pd(path, { method: "PATCH", body: {
+      proration_billing_mode: "do_not_bill",
+      items: [{ quantity: 1, price: { description: (it && it.price && it.price.description) || "Kovo · mensual", product_id: env.PADDLE_PRODUCT_ID, unit_price: { amount: String(Math.round(c.precio * 100)), currency_code: "EUR" }, billing_cycle: { interval: "month", frequency: 1 } } }],
+    } });
+    await db("/rest/v1/rpc/nivel_aplicar", { method: "POST", body: { p_business: b, p_nivel: c.nivel, p_price: c.precio, p_intro: c.intro } });
+    return res(200, { ok: true, price: c.precio });
   }
 
   const price = Number(await db("/rest/v1/rpc/subscription_price", { method: "POST", body: { b } }));

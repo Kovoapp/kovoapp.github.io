@@ -324,3 +324,12 @@ textarea:focus{outline:none;border-color:var(--ac);box-shadow:0 0 0 3px var(--ac
 .plan-oferta s{color:var(--mu);font-size:18px}
 .plan-oferta .off{background:#d9f2e2;color:#11663a;font-size:14px;font-weight:700;padding:3px 9px;border-radius:999px}
 .plan-oferta .mu{font-size:15px}
+
+/* Planes de peluquería (Ajustes → Mi plan) */
+.niveles{display:grid;gap:8px;margin:10px 0}
+.nivel{display:block;width:100%;text-align:left;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--card);color:inherit;font:inherit;cursor:pointer}
+.nivel.on{border-color:var(--ac);box-shadow:0 0 0 2px color-mix(in srgb,var(--ac) 25%,transparent)}
+.nivel .nt{display:flex;justify-content:space-between;gap:8px;font-weight:700}
+.nivel .np{font-family:var(--f-num)}
+.nivel .nd{color:var(--mu);font-size:14px;margin-top:2px}
+.nivel .tag{font-size:12px;font-weight:700;color:var(--ac);margin-left:6px}

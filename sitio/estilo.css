@@ -206,3 +206,19 @@ footer .legales{margin-top:14px;gap:18px;font-size:13px}
 footer .legales a{font-weight:500;color:var(--mu)}
 .precio .pais-otro{margin-top:6px;font-size:14px;color:var(--mu)}
 .precio .pais-otro select{font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:8px;padding:2px 6px;min-height:0;width:auto}
+
+/* Tres planes */
+.precio.planes{display:block}
+.planes .ptit{max-width:720px}
+.planes .pais-otro{margin-top:14px;color:#c3c7e0}
+.planes .tarjetas{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:28px;align-items:stretch}
+.planes .tarjeta{display:flex;flex-direction:column}
+.planes .tarjeta h3{font-family:var(--f-d);font-size:26px;margin-top:8px}
+.planes .tarjeta .para{color:var(--mu);margin-top:2px}
+.planes .tarjeta .monto{font-size:34px}
+.planes .tarjeta .monto small{display:block;margin-top:4px;font-size:15px}
+.planes .lanz{align-self:flex-start}
+.planes .tarjeta ul{flex:1}
+.planes .destacada{box-shadow:0 0 0 3px var(--wa)}
+.planes .despues-planes{margin-top:18px;color:#c3c7e0}
+@media (max-width:860px){.planes .tarjetas{grid-template-columns:1fr}}
