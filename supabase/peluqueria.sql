@@ -1,4 +1,5 @@
--- Peluquería: barberos, comentario al reservar (con uno o varios servicios), fidelización, turnos que se repiten y lista de espera.
+-- Peluquería: barberos (con su horario), duración de cada servicio, horarios bloqueados, comentario al reservar (con uno o varios
+-- servicios), fidelización, turnos que se repiten y lista de espera.
 -- Necesita turnos.sql y reservas.sql. Se puede correr las veces que quieras.
 
 -- Barberos (o peluqueros, manicuras...): los carga el dueño en Ajustes → Turnos. No necesitan cuenta.
@@ -88,6 +89,73 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------
+-- Agenda por profesional: duración de cada servicio, horario de cada uno y horarios bloqueados
+-- ---------------------------------------------------------------
+-- Cuánto dura cada servicio, en minutos (vacío = lo que dura un turno en el horario).
+alter table public.products add column if not exists minutos int;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'products_minutos_check') then
+    alter table public.products add constraint products_minutos_check check (minutos is null or minutos between 5 and 600);
+  end if;
+end $$;
+-- El horario de cada profesional: {"dias": [2,3,4,5,6], "desde": "10:00", "hasta": "18:00"} (vacío = el del negocio).
+alter table public.barberos add column if not exists horario jsonb;
+
+-- Horarios bloqueados: almuerzo, descanso, trámites. De una persona o de todos (atiende vacío).
+-- Un día ("day") o todas las semanas ciertos días ("dias", 1 = lunes ... 7 = domingo).
+create table if not exists public.bloqueos (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses (id) on delete cascade,
+  shop_id uuid references public.shops (id) on delete cascade,
+  atiende text not null default '' check (length(atiende) <= 60),
+  day date,
+  dias int[],
+  hora text not null check (hora ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'),
+  minutos int not null check (minutos between 5 and 720),
+  motivo text not null default '' check (length(motivo) <= 60),
+  created_at timestamptz not null default now(),
+  created_by uuid default auth.uid() references auth.users (id),
+  check ((day is null) <> (dias is null)),
+  check (dias is null or (cardinality(dias) between 1 and 7 and dias <@ array[1,2,3,4,5,6,7]))
+);
+create index if not exists bloqueos_business_idx on public.bloqueos (business_id);
+alter table public.bloqueos enable row level security;
+drop policy if exists bloqueos_select on public.bloqueos;
+create policy bloqueos_select on public.bloqueos for select using (public.is_member(business_id));
+drop policy if exists bloqueos_insert on public.bloqueos;
+create policy bloqueos_insert on public.bloqueos for insert with check (public.is_member(business_id) and created_by = auth.uid() and public.shop_in_business(shop_id, business_id));
+drop policy if exists bloqueos_delete on public.bloqueos;
+create policy bloqueos_delete on public.bloqueos for delete using (public.is_member(business_id));
+revoke all on public.bloqueos from anon;
+grant select, insert, delete on public.bloqueos to authenticated;
+
+-- Todo lo que ocupa la agenda de un día: los turnos, los bloqueos y las horas en que un profesional no trabaja.
+-- Un bloqueo de todos ocupa a cada profesional (o todos los lugares, si no hay profesionales).
+create or replace function public.agenda_ocupado(p_b uuid, p_day date)
+returns table (hora text, minutos int, atiende text, shop_id uuid) language sql stable security definer set search_path = public as $$
+  with k as (
+    select * from bloqueos k where k.business_id = p_b and (k.day = p_day or (k.day is null and k.dias @> array[extract(isodow from p_day)::int]))
+  ), x as (
+    select * from barberos x where x.business_id = p_b and x.activo
+  )
+  select t.hora, t.minutos, t.atiende, t.shop_id from turnos t where t.business_id = p_b and t.day = p_day and t.estado <> 'no_vino'
+  union all
+  select k.hora, k.minutos, k.atiende, k.shop_id from k where k.atiende <> ''
+  union all
+  select k.hora, k.minutos, x.nombre, coalesce(k.shop_id, x.shop_id) from k join x on (k.shop_id is null or x.shop_id is null or x.shop_id = k.shop_id) where k.atiende = ''
+  union all
+  select k.hora, k.minutos, '', k.shop_id from k cross join generate_series(1, greatest(coalesce((select (b.reservas_horario->>'lugares')::int from businesses b where b.id = p_b), 1), 1))
+    where k.atiende = '' and not exists (select 1 from x)
+  union all
+  select '00:00', 1440, x.nombre, x.shop_id from x where x.horario is not null and not coalesce(x.horario->'dias', '[]'::jsonb) @> to_jsonb(extract(isodow from p_day)::int)
+  union all
+  select '00:00', reservas_min(x.horario->>'desde'), x.nombre, x.shop_id from x where x.horario is not null and (x.horario->'dias') @> to_jsonb(extract(isodow from p_day)::int) and reservas_min(x.horario->>'desde') > 0
+  union all
+  select x.horario->>'hasta', 1440 - reservas_min(x.horario->>'hasta'), x.nombre, x.shop_id from x where x.horario is not null and (x.horario->'dias') @> to_jsonb(extract(isodow from p_day)::int) and reservas_min(x.horario->>'hasta') < 1440
+$$;
+revoke all on function public.agenda_ocupado(uuid, date) from public, anon, authenticated;
+
+-- ---------------------------------------------------------------
 -- Turnos online, con barbero y comentario (reemplaza lo de reservas.sql)
 -- ---------------------------------------------------------------
 -- Ahora también manda la lista de barberos (solo nombres).
@@ -95,7 +163,7 @@ create or replace function public.reservas_info(p_slug text)
 returns jsonb language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
     'nombre', b.name, 'horario', b.reservas_horario, 'hoy', reservas_hoy(b.pais), 'pais', b.pais,
-    'servicios', coalesce((select jsonb_agg(jsonb_build_object('nombre', p.name, 'precio', p.price) order by p.name)
+    'servicios', coalesce((select jsonb_agg(jsonb_build_object('nombre', p.name, 'precio', p.price, 'minutos', p.minutos) order by p.name)
                            from products p where p.business_id = b.id and p.unit = 'u' and p.stock is null), '[]'::jsonb),
     'barberos', coalesce((select jsonb_agg(x.nombre order by x.position, x.created_at)
                           from barberos x where x.business_id = b.id and x.activo), '[]'::jsonb),
@@ -112,9 +180,9 @@ $$;
 drop function if exists public.reservas_ocupado(text, date);
 create function public.reservas_ocupado(p_slug text, p_day date)
 returns table (hora text, minutos int, atiende text, shop_id uuid) language sql stable security definer set search_path = public as $$
-  select t.hora, t.minutos, t.atiende, t.shop_id from turnos t join businesses b on b.id = t.business_id
-  where b.reservas and b.turnos and b.reservas_slug = lower(btrim(p_slug)) and t.day = p_day and t.estado <> 'no_vino'
-  order by t.hora
+  select o.hora, o.minutos, o.atiende, o.shop_id from businesses b cross join lateral public.agenda_ocupado(b.id, p_day) o
+  where b.reservas and b.turnos and b.reservas_slug = lower(btrim(p_slug))
+  order by o.hora
 $$;
 
 -- Con barberos cargados, cada uno da un turno a la vez: "Cualquiera" toma el primero libre.
@@ -123,33 +191,36 @@ drop function if exists public.reservar_turno(text, date, text, text, text, text
 create or replace function public.reservar_turno(p_slug text, p_day date, p_hora text, p_servicio text, p_cliente text, p_telefono text, p_barbero text, p_comentario text, p_local uuid)
 returns uuid language plpgsql volatile security definer set search_path = public as $$
 declare
-  b businesses; h jsonb; ini int; fin int; dur int; ahora int; hoy date; ocupados int; tel text; id uuid; serv text := btrim(coalesce(p_servicio, '')); precio numeric;
+  b businesses; h jsonb; ini int; fin int; dur int; paso int; m int; ahora int; hoy date; ocupados int; tel text; id uuid; serv text := btrim(coalesce(p_servicio, '')); precio numeric;
   barb text := btrim(coalesce(p_barbero, '')); nbarb int; nom text; uno numeric; nloc int; quien text := ''; com text := left(btrim(coalesce(p_comentario, '')), 300);
 begin
   select * into b from businesses where reservas and turnos and reservas_slug = lower(btrim(p_slug));
   if b.id is null then raise exception 'reserva_cerrada'; end if;
-  h := b.reservas_horario; dur := coalesce((h->>'minutos')::int, 30); hoy := reservas_hoy(b.pais);
+  h := b.reservas_horario; paso := coalesce((h->>'minutos')::int, 30); hoy := reservas_hoy(b.pais);
   if length(btrim(coalesce(p_cliente, ''))) not between 1 and 80 then raise exception 'reserva_sin_nombre'; end if;
   tel := regexp_replace(coalesce(p_telefono, ''), '\D', '', 'g');
   if length(tel) not between 8 and 15 then raise exception 'reserva_sin_telefono'; end if;
   if p_hora !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' then raise exception 'reserva_horario'; end if;
-  ini := reservas_min(p_hora); fin := ini + dur;
-  if p_day < hoy or p_day > hoy + 60
-     or not (h->'dias') @> to_jsonb(extract(isodow from p_day)::int)
-     or ini < reservas_min(h->>'desde') or fin > reservas_min(h->>'hasta')
-     or (ini - reservas_min(h->>'desde')) % dur <> 0 then raise exception 'reserva_horario'; end if;
-  ahora := extract(hour from now() at time zone zona_de(b.pais))::int * 60 + extract(minute from now() at time zone zona_de(b.pais))::int;
-  if p_day = hoy and ini <= ahora then raise exception 'reserva_horario'; end if;
-  -- Uno o varios servicios ("Corte + Barba"): cada uno tiene que existir, y el precio es la suma.
+  -- Uno o varios servicios ("Corte + Barba"): cada uno tiene que existir. El precio es la suma, y la duración también
+  -- (un servicio sin duración cargada dura un turno del horario).
+  dur := 0;
   if serv <> '' then
     precio := 0;
     if array_length(string_to_array(serv, ' + '), 1) > 6 then raise exception 'reserva_servicio'; end if;
     foreach nom in array string_to_array(serv, ' + ') loop
-      select p.price into uno from products p where p.business_id = b.id and p.unit = 'u' and p.stock is null and p.name = btrim(nom);
+      select p.price, p.minutos into uno, m from products p where p.business_id = b.id and p.unit = 'u' and p.stock is null and p.name = btrim(nom);
       if not found then raise exception 'reserva_servicio'; end if;
-      precio := precio + uno;
+      precio := precio + uno; dur := dur + coalesce(m, paso);
     end loop;
   end if;
+  if dur = 0 then dur := paso; end if;
+  ini := reservas_min(p_hora); fin := ini + dur;
+  if p_day < hoy or p_day > hoy + 60
+     or not (h->'dias') @> to_jsonb(extract(isodow from p_day)::int)
+     or ini < reservas_min(h->>'desde') or fin > reservas_min(h->>'hasta')
+     or (ini - reservas_min(h->>'desde')) % paso <> 0 then raise exception 'reserva_horario'; end if;
+  ahora := extract(hour from now() at time zone zona_de(b.pais))::int * 60 + extract(minute from now() at time zone zona_de(b.pais))::int;
+  if p_day = hoy and ini <= ahora then raise exception 'reserva_horario'; end if;
   -- Con más de un local hay que elegir uno; los barberos y los lugares ocupados son de ese local.
   select count(*) into nloc from shops s where s.business_id = b.id and s.active and s.kind = 'retail';
   if nloc > 1 and not exists (select 1 from shops s where s.id = p_local and s.business_id = b.id and s.active and s.kind = 'retail') then raise exception 'reserva_local'; end if;
@@ -160,15 +231,15 @@ begin
   perform pg_advisory_xact_lock(hashtext(b.id::text || p_day::text));
   if (select count(*) from turnos t where t.business_id = b.id and t.estado = 'pendiente' and t.origen = 'online'
         and t.day >= hoy and regexp_replace(t.telefono, '\D', '', 'g') = tel) >= 2 then raise exception 'reserva_muchos'; end if;
-  select count(*) into ocupados from turnos t where t.business_id = b.id and t.day = p_day and t.estado <> 'no_vino'
-    and (p_local is null or t.shop_id is null or t.shop_id = p_local)
+  -- Turnos, bloqueos y horas en que un profesional no trabaja.
+  select count(*) into ocupados from agenda_ocupado(b.id, p_day) t where (p_local is null or t.shop_id is null or t.shop_id = p_local)
     and reservas_min(t.hora) < fin and ini < reservas_min(t.hora) + t.minutos;
   if ocupados >= (case when nbarb > 0 then nbarb else greatest(coalesce((h->>'lugares')::int, 1), 1) end) then raise exception 'reserva_ocupado'; end if;
   if nbarb > 0 then
     -- El barbero elegido (o el primero libre) no puede tener otro turno a esa hora.
     select x.nombre into quien from barberos x where x.business_id = b.id and x.activo and (barb = '' or x.nombre = barb)
       and (p_local is null or x.shop_id is null or x.shop_id = p_local)
-      and not exists (select 1 from turnos t where t.business_id = b.id and t.day = p_day and t.estado <> 'no_vino' and t.atiende = x.nombre
+      and not exists (select 1 from agenda_ocupado(b.id, p_day) t where t.atiende = x.nombre
                         and reservas_min(t.hora) < fin and ini < reservas_min(t.hora) + t.minutos)
       order by x.position, x.created_at limit 1;
     if quien is null then raise exception 'reserva_ocupado'; end if;

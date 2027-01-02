@@ -30,6 +30,9 @@ const slug = new URLSearchParams(location.search).get("n") || (window.__DEMO__ ?
 let sb, info, servs = [], barbero = "", dia = null, hora = null, pide = 0, ocup = [];
 // Con la base actualizada (peluqueria.sql) llegan los barberos y se puede dejar un comentario o anotarse en espera.
 const servicio = () => servs.join(" + ");
+// Cuánto dura lo elegido: la suma de los servicios (uno sin duración cargada dura un turno del horario).
+const dura = () => servs.reduce((a, n) => a + (Number((info.servicios.find(s => s.nombre === n) || {}).minutos) || info.horario.minutos), 0) || info.horario.minutos;
+const durTxt = m => m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) : "");
 const total = () => servs.reduce((a, n) => a + Number((info.servicios.find(s => s.nombre === n) || {}).precio || 0), 0);
 const nuevo = () => !!info && Array.isArray(info.barberos);
 // Con más de un local, el cliente elige uno y solo ve los barberos de ese local.
@@ -47,10 +50,10 @@ function pintaServicios() {
   // Con la base actualizada se pueden sumar varios (corte + barba); si no, uno solo.
   info.servicios.forEach(s => box.appendChild(chip(s.nombre, servs.includes(s.nombre), () => {
     servs = servs.includes(s.nombre) ? servs.filter(x => x !== s.nombre) : info.varios ? [...servs, s.nombre].slice(-6) : [s.nombre];
-    pintaServicios(); resumen();
-  }, fmt(s.precio))));
+    pintaServicios(); if (dia && ocup) pintaHoras(); else resumen();
+  }, fmt(s.precio) + (s.minutos ? " · " + durTxt(s.minutos) : ""))));
   const t = $("rServTot"); t.hidden = !(info.varios && servs.length);
-  t.textContent = servs.length > 1 ? servs.length + " servicios · total " + fmt(total()) : "Total " + fmt(total());
+  t.textContent = (servs.length > 1 ? servs.length + " servicios · total " + fmt(total()) : "Total " + fmt(total())) + (servs.some(n => (info.servicios.find(s => s.nombre === n) || {}).minutos) ? " · dura " + durTxt(dura()) : "");
 }
 function pintaLocales() {
   const box = $("rLoc"); box.innerHTML = "";
@@ -89,13 +92,15 @@ function pintaHoras() {
   const box = $("rHoras"); box.innerHTML = "";
   const h = info.horario, ahora = new Date(), min = ahora.getHours() * 60 + ahora.getMinutes(), bs = barbs();
   const libres = [];
-  for (let m = aMin(h.desde); m + h.minutos <= aMin(h.hasta); m += h.minutos) {
+  const d = dura();
+  for (let m = aMin(h.desde); m + d <= aMin(h.hasta); m += h.minutos) {
     if (dia === iso(ahora) && m <= min) continue;
-    const pisa = ocup.filter(o => (!localSel || !o.shop_id || o.shop_id === localSel) && aMin(o.hora) < m + h.minutos && m < aMin(o.hora) + o.minutos);
+    const pisa = ocup.filter(o => (!localSel || !o.shop_id || o.shop_id === localSel) && aMin(o.hora) < m + d && m < aMin(o.hora) + o.minutos);
     if (pisa.length >= (bs.length || h.lugares || 1)) continue;
     if (bs.length && !bs.some(b => (!barbero || b === barbero) && !pisa.some(o => o.atiende === b))) continue;
     libres.push(aHora(m));
   }
+  if (hora && !libres.includes(hora)) hora = null; // con otro servicio, ese horario ya no entra
   // La lista de espera siempre está a mano: si el día está lleno o si ningún horario le sirve.
   $("rEspera").hidden = !nuevo();
   if ($("rEsperaBtn").hidden === false) $("rEsperaTxt").textContent = libres.length ? ESPERA_LIBRE : ESPERA_TXT;

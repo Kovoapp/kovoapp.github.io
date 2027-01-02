@@ -74,3 +74,5 @@ jobs:
         run: node tests/clientes.mjs
       - name: Probar varios locales y lista de espera
         run: node tests/locales.mjs
+      - name: Probar la agenda por profesional
+        run: node tests/agenda.mjs
