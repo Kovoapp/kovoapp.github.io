@@ -120,3 +120,56 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000ba01');
 select pg_temp.check((select shop_id = :'norte' and atiende = 'Pedro' from turnos where id = :'n1') and (select shop_id = :'centro' and atiende = 'Juan' from turnos where id = :'c1'), 'cada turno queda en su local, con su barbero');
 select pg_temp.falla(format($$update turnos set shop_id = %L where id = %L$$, gen_random_uuid(), :'n1'), 'violates', 'un turno no puede ser de un local de otro negocio');
 reset role;
+
+-- Agenda por profesional: duración de cada servicio, horarios bloqueados y el horario de cada uno.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000ba01');
+update products set minutos = 60 where business_id = :'b_id' and name = 'Corte';
+insert into bloqueos (business_id, atiende, dias, hora, minutos, motivo) values (:'b_id', '', array[1,2,3,4,5], '11:00', 30, 'Almuerzo');
+select pg_temp.falla(format($$insert into bloqueos (business_id, day, dias, hora, minutos) values (%L, current_date, array[1], '10:00', 30)$$, :'b_id'), 'violates', 'un bloqueo es de un día o de todas las semanas, no las dos cosas');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000ba03');
+select pg_temp.falla(format($$insert into bloqueos (business_id, day, hora, minutos) values (%L, current_date, '10:00', 30)$$, :'b_id'), 'row-level security', 'otro negocio no bloquea horarios ajenos');
+select pg_temp.check((select count(*) from bloqueos) = 0, 'ni los ve');
+reset role;
+select pg_temp.as_anon();
+select pg_temp.falla('select count(*) from bloqueos', 'permission denied', 'sin cuenta no se leen los bloqueos');
+select pg_temp.check((select (s->>'minutos')::int = 60 from jsonb_array_elements(public.reservas_info('barberia-sur')->'servicios') s where s->>'nombre' = 'Corte'), 'el link sabe cuánto dura cada servicio');
+select public.reservar_turno('barberia-sur', pg_temp.dia() + 14, '09:00', 'Corte', 'Largo', '3329000030', 'Juan', '', :'centro') as l1 \gset
+select pg_temp.falla(format($$select public.reservar_turno('barberia-sur', pg_temp.dia() + 14, '09:30', '', 'X', '3329000031', 'Juan', '', %L)$$, :'centro'), 'reserva_ocupado', 'un corte de una hora ocupa a Juan hasta las 10');
+select pg_temp.check(exists (select 1 from public.reservas_ocupado('barberia-sur', pg_temp.dia() + 14) o where o.hora = '11:00' and o.atiende = 'Juan'), 'el almuerzo de todos aparece ocupado para cada barbero');
+select pg_temp.falla(format($$select public.reservar_turno('barberia-sur', pg_temp.dia() + 14, '11:00', '', 'X', '3329000032', '', '', %L)$$, :'centro'), 'reserva_ocupado', 'en el horario del almuerzo no se puede reservar');
+select pg_temp.falla(format($$select public.reservar_turno('barberia-sur', pg_temp.dia() + 14, '10:30', 'Corte', 'X', '3329000033', 'Juan', '', %L)$$, :'centro'), 'reserva_ocupado', 'un corte de una hora a las 10:30 se pisaría con el almuerzo');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000ba01');
+update barberos set horario = '{"dias": [1, 2, 3, 4, 5], "desde": "10:00", "hasta": "12:00"}' where nombre = 'Juan';
+reset role;
+select pg_temp.as_anon();
+select pg_temp.falla(format($$select public.reservar_turno('barberia-sur', pg_temp.dia() + 21, '09:00', '', 'X', '3329000034', 'Juan', '', %L)$$, :'centro'), 'reserva_ocupado', 'Juan entra a las 10: a las 9 no se le puede reservar');
+select pg_temp.check(public.reservar_turno('barberia-sur', pg_temp.dia() + 21, '10:30', '', 'Temprano', '3329000035', 'Juan', '', :'centro') is not null, 'dentro de su horario sí');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000ba01');
+update barberos set horario = '{"dias": [6], "desde": "09:00", "hasta": "12:00"}' where nombre = 'Juan';
+reset role;
+select pg_temp.as_anon();
+select pg_temp.falla(format($$select public.reservar_turno('barberia-sur', pg_temp.dia() + 28, '10:00', '', 'X', '3329000036', 'Juan', '', %L)$$, :'centro'), 'reserva_ocupado', 'el día que Juan no trabaja no se le reserva');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000ba01');
+select pg_temp.check((select minutos = 60 from turnos where id = :'l1'), 'el turno dura lo que dura el servicio');
+reset role;
+
+-- La plata del equipo: comisión, propinas y pagos (solo el dueño o el encargado).
+select pg_temp.as_user('00000000-0000-0000-0000-00000000ba01');
+update barberos set comision = 40 where nombre = 'Juan';
+select pg_temp.falla($$update barberos set comision = 140 where nombre = 'Juan'$$, 'violates', 'la comisión va de 0 a 100');
+update turnos set propina = 1500 where id = :'l1';
+select pg_temp.falla(format($$update turnos set propina = -1 where id = %L$$, :'l1'), 'violates', 'la propina no puede ser negativa');
+insert into pagos_equipo (business_id, atiende, monto, nota) values (:'b_id', 'Juan', 20000, 'Adelanto');
+select pg_temp.check((select count(*) from pagos_equipo) = 1, 'el dueño anota lo que le pagó a Juan');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000ba02');
+select pg_temp.check((select count(*) from pagos_equipo) = 0, 'un cajero no ve lo que se le paga al equipo');
+select pg_temp.falla(format($$insert into pagos_equipo (business_id, atiende, monto) values (%L, 'Juan', 100)$$, :'b_id'), 'row-level security', 'ni lo anota');
+reset role;
+select pg_temp.as_anon();
+select pg_temp.falla('select count(*) from pagos_equipo', 'permission denied', 'sin cuenta no se leen los pagos al equipo');
+reset role;

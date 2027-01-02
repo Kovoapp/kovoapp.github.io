@@ -324,3 +324,63 @@ textarea:focus{outline:none;border-color:var(--ac);box-shadow:0 0 0 3px var(--ac
 .plan-oferta s{color:var(--mu);font-size:18px}
 .plan-oferta .off{background:#d9f2e2;color:#11663a;font-size:14px;font-weight:700;padding:3px 9px;border-radius:999px}
 .plan-oferta .mu{font-size:15px}
+/* Agenda: modos, grilla por profesional o semana, bloqueos */
+.t-modo{margin-top:8px;gap:6px}
+.t-modo .chip{flex:0 0 auto;min-width:0;min-height:36px;padding:5px 14px;font-size:14px}
+.t-mas{margin-top:8px;gap:8px}
+.t-mas .chip{min-height:40px;font-size:14px}
+.turno.bloq{background:repeating-linear-gradient(135deg,var(--bg) 0 8px,var(--card) 8px 16px);border-style:dashed}
+.turno.bloq .t-c{font-weight:600;color:var(--mu)}
+.t-grid{margin-top:10px;overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--bd);border-radius:12px;background:var(--bg)}
+.t-grid .mu{padding:12px}
+.g-head,.g-body{display:grid;grid-template-columns:46px repeat(var(--cols),minmax(108px,1fr));min-width:calc(46px + var(--cols) * 108px)}
+.g-head{position:sticky;top:0;z-index:2;background:var(--card);border-bottom:1px solid var(--bd)}
+.g-tit{padding:10px 6px;text-align:center;font-weight:700;font-size:14px;border:0;background:none;color:var(--tx);font-family:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button.g-tit{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+.g-body{position:relative}
+.g-horas{position:relative;border-right:1px solid var(--bd)}
+.g-horas span{position:absolute;right:6px;transform:translateY(-1px);font-size:11px;color:var(--mu);font-variant-numeric:tabular-nums}
+.g-col{position:relative;border-right:1px solid var(--bd);cursor:copy;background-image:linear-gradient(to bottom,var(--bd) 1px,transparent 1px)}
+.g-col:last-child{border-right:0}
+.g-t{position:absolute;left:3px;right:3px;border-radius:8px;padding:4px 6px;text-align:left;overflow:hidden;font-family:inherit;border:0;cursor:pointer;display:flex;flex-direction:column;gap:1px;box-shadow:0 1px 2px rgba(0,0,0,.12);z-index:1}
+.g-t b{font-size:13px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.g-t small{font-size:11.5px;line-height:1.2;opacity:.85;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.g-t.c1{background:#dbe9ff;color:#1c3f8f}.g-t.c2{background:#dcf7e6;color:#17613a}.g-t.c3{background:#efe3ff;color:#5b2a9b}
+.g-t.c4{background:#ffe3ec;color:#9b1f4a}.g-t.c5{background:#fff1d6;color:#7a4b00}.g-t.c6{background:#d9f4f7;color:#0f5660}
+.g-t.atendido{opacity:.6}.g-t.no_vino{opacity:.4;text-decoration:line-through}
+.g-t.bloq{background:repeating-linear-gradient(135deg,rgba(120,125,150,.22) 0 6px,rgba(120,125,150,.1) 6px 12px);color:var(--mu);box-shadow:none;cursor:default;z-index:0}
+.g-off{position:absolute;left:0;right:0;background:rgba(120,125,150,.16);pointer-events:none}
+.b-hor{margin-top:12px}
+.b-hor .row .chip{flex:0 0 auto;min-width:0;min-height:38px;padding:5px 12px}
+#kMotivos .chip,#kQuien .chip,#kRep .chip,#kDias .chip{flex:0 0 auto;min-width:0;min-height:40px;padding:6px 12px;font-size:14px}
+#kMotivo{margin-top:8px}
+#kDias{margin-top:8px}
+#sDur select{width:auto;min-width:130px}
+/* Equipo: rendimiento, pagos y estadísticas */
+.eq-nav{align-items:center;gap:10px;margin:6px 0 10px;flex-wrap:nowrap}
+.eq-nav .chip{flex:0 0 auto;min-width:44px;min-height:40px;padding:4px 12px}
+.eq-nav b{flex:1;text-align:center;font-size:17px}
+.eq-lista{display:flex;flex-direction:column;gap:14px;margin-top:12px}
+.eq-fila{display:flex;flex-direction:column;gap:5px}
+.eq-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.eq-top b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.eq-fila .barra,.eq-barra .barra{height:7px;border-radius:99px;background:var(--bd);overflow:hidden}
+.eq-fila .barra i,.eq-barra .barra i{display:block;height:100%;background:var(--ac)}
+.eq-plata{font-size:14px}
+.eq-fila .t-a{display:flex;gap:6px}
+.eq-fila .t-a .chip{flex:0 0 auto;min-width:0;min-height:38px;padding:5px 12px;font-size:14px}
+.eq-total{margin-top:14px;padding-top:12px;border-top:1px solid var(--bd);display:flex;flex-direction:column;gap:2px}
+.eq-total[hidden]{display:none}
+.eq-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.eq-kpi{border:1px solid var(--bd);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px;background:var(--bg)}
+.eq-kpi span{font-size:13px;color:var(--mu)}
+.eq-kpi b{font-size:22px;font-variant-numeric:tabular-nums}
+.eq-kpi small{font-size:12px;color:var(--mu)}
+.eq-barras{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.eq-barra{display:grid;grid-template-columns:48px 1fr 28px;align-items:center;gap:8px;font-size:14px}
+.eq-barra b{text-align:right;font-variant-numeric:tabular-nums}
+.eq-serv{display:flex;flex-direction:column;gap:6px;margin-top:8px;font-size:14px}
+.t-prop{display:flex;align-items:center;gap:6px;flex:1 0 100%;font-size:14px;margin:6px 0 0}
+.t-prop[hidden]{display:none}
+.t-prop input{width:120px;min-height:38px}
+.note.turno-cobro{flex-wrap:wrap}

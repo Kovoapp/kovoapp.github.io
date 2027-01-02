@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=48">
+<link rel="stylesheet" href="styles.css?v=50">
 </head>
 <body>
 
@@ -281,6 +281,21 @@
       <div id="bLocWrap" hidden><label for="bLocal">Local</label><select id="bLocal"></select></div>
       <button type="button" class="btn sm" id="bAdd">+ Agregar barbero</button>
       <div class="ok" id="bMsg"></div>
+      <div class="note b-hor" id="bHorWrap" hidden>
+        <div class="sect" id="bHorTit" style="margin:0">Horario</div>
+        <div class="mu">Los días y horas en que atiende. El link de turnos no le ofrece otros horarios.</div>
+        <div class="row" id="bHorDias" style="margin-top:8px"></div>
+        <div class="t-2">
+          <div><label for="bHorDesde">Desde</label><input id="bHorDesde" type="time" step="900"></div>
+          <div><label for="bHorHasta">Hasta</label><input id="bHorHasta" type="time" step="900"></div>
+        </div>
+        <div class="row" style="margin-top:10px;gap:8px">
+          <button type="button" class="btn sm" id="bHorOk" style="width:auto">Guardar horario</button>
+          <button type="button" class="chip camb" id="bHorNo">Igual que el negocio</button>
+          <button type="button" class="chip camb" id="bHorX">Cancelar</button>
+        </div>
+        <div class="ok" id="bHorMsg"></div>
+      </div>
 
       <h3 class="sect" style="margin-top:20px">Servicios</h3>
       <div class="mu">Los servicios típicos, listos para cargar: ponele el precio a los que hacés y tocá Agregar. Si hacés otro, escribilo abajo. Después los cambiás en Productos.</div>
@@ -289,6 +304,11 @@
       <div class="s-tip"><div class="s-row"><input id="sOtroNom" maxlength="80" autocomplete="off" placeholder="Ej: Diseño de barba" aria-label="Nombre del servicio"><input id="sOtroPre" type="number" inputmode="decimal" min="0" placeholder="Precio" aria-label="Precio del servicio"></div></div>
       <button type="button" class="btn sm" id="sTipAdd">Agregar servicios</button>
       <div class="ok" id="sTipMsg"></div>
+      <div id="sDurWrap" hidden>
+        <label style="margin-top:14px">Cuánto dura cada servicio</label>
+        <div class="mu">Con la duración, la agenda y el link de turnos reservan el tiempo justo (por ejemplo, una coloración ocupa 1 h 30).</div>
+        <div id="sDur" class="s-tip"></div>
+      </div>
 
       <h3 class="sect" style="margin-top:20px">Clientes fieles</h3>
       <div class="mu">Kovo anota cada turno que reserva un cliente, pero solo lo cuenta como visita cuando lo cobrás. En la agenda te avisa cuando le toca el regalo.</div>
@@ -448,7 +468,8 @@
 </nav>
 
 <section id="venta">
-  <div class="note turno-cobro" id="tCobro" hidden><span id="tCobroTxt"></span> <button type="button" class="linkbtn" id="tCobroNo">Soltar</button></div>
+  <div class="note turno-cobro" id="tCobro" hidden><span id="tCobroTxt"></span> <button type="button" class="linkbtn" id="tCobroNo">Soltar</button>
+    <label class="t-prop" id="tPropWrap" hidden><span id="tPropTxt">Propina</span> <input id="tPropina" type="number" inputmode="decimal" min="0" placeholder="0" aria-label="Propina"></label></div>
   <button type="button" class="note stock-aviso" id="stockAviso" hidden></button>
   <div class="card">
     <label style="margin-top:0">Local</label>
@@ -527,8 +548,32 @@
     <div class="note t-regalo" id="tRegalo" hidden></div>
     <div class="row t-barb" id="tLoc" hidden></div>
     <div class="row t-barb" id="tBarb" hidden></div>
+    <div class="row t-modo" id="tModo" role="group" aria-label="Cómo ver la agenda"></div>
     <div id="tLista" class="t-lista"></div>
+    <div id="tGrid" class="t-grid" hidden></div>
     <button type="button" class="btn" id="tNuevo">+ Nuevo turno</button>
+    <div class="row t-mas">
+      <button type="button" class="chip camb" id="tRapido">⚡ Cobro rápido sin turno</button>
+      <button type="button" class="chip camb" id="tBloq">Bloquear horario</button>
+    </div>
+  </div>
+  <div class="card" id="kForm" hidden>
+    <h2 class="sect">Bloquear horario</h2>
+    <div class="mu">Para el almuerzo, un descanso o un trámite. En ese horario no se dan turnos, tampoco desde el link.</div>
+    <label>Motivo</label>
+    <div class="row" id="kMotivos"></div>
+    <input id="kMotivo" maxlength="60" autocomplete="off" placeholder="Ej: Almuerzo" aria-label="Motivo">
+    <div class="t-2">
+      <div><label for="kHora">Desde</label><input id="kHora" type="time" step="300" value="13:00"></div>
+      <div><label for="kDur">Cuánto</label><select id="kDur"></select></div>
+    </div>
+    <div id="kQuienWrap"><label>¿De quién?</label><div class="row" id="kQuien"></div></div>
+    <label>¿Cuándo?</label>
+    <div class="row" id="kRep"></div>
+    <div class="row" id="kDias" hidden></div>
+    <button type="button" class="btn" id="kOk">Bloquear</button>
+    <button type="button" class="btn sec" id="kCancelar">Cancelar</button>
+    <div class="ok" id="kMsg"></div>
   </div>
   <div class="card" id="eCard" hidden>
     <h2 class="card-title">Lista de espera <span class="pill" id="eCant" hidden></span></h2>
@@ -618,6 +663,35 @@
         <button type="button" class="linkbtn" id="sCancelar">Cancelar</button>
       </div>
       <div class="ok" id="sMsg"></div>
+    </div>
+  </div>
+  <div id="vEquipo" hidden>
+    <div class="card">
+      <h2 class="card-title">Rendimiento del equipo</h2>
+      <div class="row eq-nav"><button type="button" class="chip camb" id="eqPrev" aria-label="Mes anterior">‹</button><b id="eqMes"></b><button type="button" class="chip camb" id="eqNext" aria-label="Mes siguiente">›</button></div>
+      <div class="mu" id="eqRes"></div>
+      <div id="eqLista" class="eq-lista"></div>
+      <div class="eq-total" id="eqTotal" hidden></div>
+    </div>
+    <div class="card" id="eqPagoCard" hidden>
+      <h2 class="sect" id="eqPagoTit">Anotar un pago</h2>
+      <div class="mu" id="eqPagoTxt"></div>
+      <div class="t-2">
+        <div><label for="eqMonto">Monto</label><input id="eqMonto" type="number" inputmode="decimal" min="0" placeholder="0"></div>
+        <div><label for="eqNota">Nota <span class="opt">(opcional)</span></label><input id="eqNota" maxlength="120" autocomplete="off" placeholder="Ej: Adelanto"></div>
+      </div>
+      <button type="button" class="btn" id="eqPagoOk">Anotar pago</button>
+      <button type="button" class="btn sec" id="eqPagoNo">Cancelar</button>
+      <div class="ok" id="eqPagoMsg"></div>
+    </div>
+    <div class="card">
+      <h2 class="card-title">Estadísticas del mes</h2>
+      <div class="eq-kpis" id="eqKpis"></div>
+      <h3 class="sect">Horarios con más turnos</h3>
+      <div id="eqHoras" class="eq-barras"></div>
+      <h3 class="sect">Lo que más deja</h3>
+      <div class="mu">Por servicio: cuánto facturó y cuánto deja cada hora de trabajo.</div>
+      <div id="eqServ" class="eq-serv"></div>
     </div>
   </div>
   <div id="vSorteo" hidden>
@@ -753,8 +827,8 @@
 <div id="ticket"></div>
 <script>
   // Demo con datos de ejemplo (app/?demo): carga una base en memoria antes que la app.
-  if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="js/memoria.js?v=48"><\/script><script src="js/demo.js?v=48"><\/script>');
+  if (/[?&]demo(=|&|$)/.test(location.search)) document.write('<script src="js/memoria.js?v=50"><\/script><script src="js/demo.js?v=50"><\/script>');
 </script>
-<script type="module" src="js/app.js?v=48"></script>
+<script type="module" src="js/app.js?v=50"></script>
 </body>
 </html>
