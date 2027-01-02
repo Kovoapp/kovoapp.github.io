@@ -42,7 +42,14 @@ check(t1[0] === "Turnos" && t1[1] === "Cobrar", "arranca en Turnos, y Vender se 
 await page.click("#cfg");
 check(await page.isHidden("#crubro") && await page.isVisible("#turnosCfg") && await page.isHidden("#fiadoCfg"), "en Ajustes ve Turnos, no ve Fiado ni la opción de pasarse a comercio");
 await page.waitForFunction(() => document.getElementById("planDetalle").textContent.includes("$"));
-check((await page.textContent("#planDetalle")).includes("$60.000 el primer mes y después $80.000"), "paga el precio de peluquería: $60.000 el primer mes y después $80.000");
+check((await page.textContent("#planDetalle")).includes("$33.700 el primer mes y después $44.900"), "paga el precio de peluquería: $33.700 el primer mes y después $44.900");
+// Los tres planes: arranca en Profesional y puede cambiar.
+await page.waitForSelector("#planNiveles:not([hidden]) .nivel");
+const nv = await page.$$eval("#planNiveles .nivel", l => l.map(x => x.textContent));
+check(nv.length === 3 && nv[0].includes("Esencial") && nv[0].includes("$24.900 por mes") && nv[1].includes("Tu plan") && nv[2].includes("$79.900"), "muestra los tres planes con su precio, y Profesional marcado: " + nv.join(" | "));
+await page.click('#planNiveles [data-nivel="esencial"]');
+await page.waitForFunction(() => document.getElementById("planDetalle").textContent.includes("$24.900"));
+check((await page.textContent("#planDetalle")).includes("$18.700 el primer mes y después $24.900") && (await page.textContent('#planNiveles .nivel.on')).includes("Esencial"), "al elegir Esencial, paga $18.700 el primer mes y después $24.900");
 
 // 2. Un comercio que ya existía sigue igual, y puede pasarse a peluquería
 const p2 = await browser.newPage({ viewport: { width: 390, height: 844 } });

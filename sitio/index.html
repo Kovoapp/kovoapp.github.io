@@ -17,8 +17,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="estilo.css?v=6">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareApplication","name":"Kovo","applicationCategory":"BusinessApplication","operatingSystem":"Web, Android, iOS","description":"Kovo es la agenda de turnos y la caja de tu peluquería en el celular: anotás los turnos, mandás el recordatorio por WhatsApp y cobrás el servicio en un toque. Probá 7 días gratis.","url":"https://appkovo.com/","offers":{"@type":"Offer","price":"80000","priceCurrency":"ARS"}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"¿Los clientes pueden sacar turno solos?","acceptedAnswer":{"@type":"Answer","text":"Sí. Activás los turnos online en Ajustes y Kovo te da un link para poner en tu Instagram o mandar por WhatsApp. El cliente elige el servicio, el día y un horario libre, y el turno aparece en tu agenda. Vos decidís qué días y en qué horario atendés."}},{"@type":"Question","name":"¿Puedo vender productos además de los servicios?","acceptedAnswer":{"@type":"Answer","text":"Sí. Cargás los servicios y los productos (shampoo, cera, tratamientos) con su precio, y llevás el stock de lo que vendés."}},{"@type":"Question","name":"¿Cómo se activan los turnos?","acceptedAnswer":{"@type":"Answer","text":"En Ajustes, tildás Usar turnos en este negocio. Aparece la pestaña Turnos para vos y para tu equipo."}},{"@type":"Question","name":"¿Tengo que instalar algo?","acceptedAnswer":{"@type":"Answer","text":"No. Kovo funciona desde el navegador del celular, la tablet o la compu. Si querés, lo agregás a la pantalla de inicio y se abre como una app."}},{"@type":"Question","name":"¿Cuánto cuesta?","acceptedAnswer":{"@type":"Answer","text":"En Argentina, $80.000 por mes, y el primer mes $60.000 (25% menos). Todo incluido, sin límite de barberos, locales ni cajeros. Tenés 7 días de prueba gratis."}},{"@type":"Question","name":"¿Puedo anotar lo que fío?","acceptedAnswer":{"@type":"Answer","text":"Sí. Activás el fiado en Ajustes: anotás a quién le fiaste, ves cuánto te debe cada cliente y anotás los pagos. Si no fiás, lo dejás apagado."}},{"@type":"Question","name":"¿Hace factura electrónica de ARCA?","acceptedAnswer":{"@type":"Answer","text":"Todavía no. Kovo anota las ventas e imprime tickets no fiscales."}}]}]}</script>
+<link rel="stylesheet" href="estilo.css?v=7">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareApplication","name":"Kovo","applicationCategory":"BusinessApplication","operatingSystem":"Web, Android, iOS","description":"Kovo es la agenda de turnos y la caja de tu peluquería en el celular: anotás los turnos, mandás el recordatorio por WhatsApp y cobrás el servicio en un toque. Probá 7 días gratis.","url":"https://appkovo.com/","offers":{"@type":"AggregateOffer","lowPrice":"24900","highPrice":"79900","priceCurrency":"ARS","offerCount":"3"}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"¿Los clientes pueden sacar turno solos?","acceptedAnswer":{"@type":"Answer","text":"Sí. Activás los turnos online en Ajustes y Kovo te da un link para poner en tu Instagram o mandar por WhatsApp. El cliente elige el servicio, el día y un horario libre, y el turno aparece en tu agenda. Vos decidís qué días y en qué horario atendés."}},{"@type":"Question","name":"¿Puedo vender productos además de los servicios?","acceptedAnswer":{"@type":"Answer","text":"Sí. Cargás los servicios y los productos (shampoo, cera, tratamientos) con su precio, y llevás el stock de lo que vendés."}},{"@type":"Question","name":"¿Cómo se activan los turnos?","acceptedAnswer":{"@type":"Answer","text":"En Ajustes, tildás Usar turnos en este negocio. Aparece la pestaña Turnos para vos y para tu equipo."}},{"@type":"Question","name":"¿Tengo que instalar algo?","acceptedAnswer":{"@type":"Answer","text":"No. Kovo funciona desde el navegador del celular, la tablet o la compu. Si querés, lo agregás a la pantalla de inicio y se abre como una app."}},{"@type":"Question","name":"¿Cuánto cuesta?","acceptedAnswer":{"@type":"Answer","text":"Hay tres planes en Argentina: Esencial $24.900, Profesional $44.900 y Premium $79.900 por mes, y el primer mes con 25% de descuento. Tenés 7 días de prueba gratis."}},{"@type":"Question","name":"¿Puedo anotar lo que fío?","acceptedAnswer":{"@type":"Answer","text":"Sí. Activás el fiado en Ajustes: anotás a quién le fiaste, ves cuánto te debe cada cliente y anotás los pagos. Si no fiás, lo dejás apagado."}},{"@type":"Question","name":"¿Hace factura electrónica de ARCA?","acceptedAnswer":{"@type":"Answer","text":"Todavía no. Kovo anota las ventas e imprime tickets no fiscales."}}]}]}</script>
 </head>
 <body>
 <!-- Generado por tools/armar-rubros.mjs: cambiá los textos ahí, no acá. -->
@@ -67,25 +67,40 @@
     </div>
   </section>
 
-  <section id="precio" class="precio">
-    <div>
-      <h2>Un solo plan, con todo incluido</h2>
-      <p class="mu" style="margin-top:14px;font-size:18px">Sin costos de instalación ni equipos especiales. Pagás con <span id="pProv">Mercado Pago</span> y cancelás cuando quieras desde la app.</p>
-    </div>
-    <div class="tarjeta">
-      <span class="lanz">Primer mes con descuento</span>
-      <div class="antes"><s id="pAntes">$80.000</s></div>
-      <div class="monto"><span id="pPrimero">$60.000</span> <span class="off" id="pOff">25% menos</span> <small>el primer mes</small></div>
-      <p class="despues">Después, <span id="pDespues">$80.000</span> por mes.</p>
+  <section id="precio" class="precio planes">
+    <div class="ptit">
+      <h2>Tres planes, según el tamaño de tu barbería</h2>
+      <p class="mu" style="margin-top:14px;font-size:18px">7 días de prueba gratis en cualquier plan. El primer mes va con <span id="pDesc">25%</span> de descuento. Pagás con <span id="pProv">Mercado Pago</span> y cambiás de plan o cancelás cuando quieras desde la app.</p>
       <p class="pais-otro"><label for="pPais">Precios para</label> <select id="pPais"><option value="AR">Argentina</option><option value="UY">Uruguay</option><option value="ES">España</option></select></p>
-      <ul>
-        <li>7 días de prueba gratis</li>
-        <li>Locales y cajeros sin límite</li>
-        <li>Todas las funciones</li>
-        <li>Ayuda por WhatsApp</li>
-      </ul>
-      <a class="btn pri" href="app/?registro=peluqueria">Probá 7 días gratis</a>
     </div>
+    <div class="tarjetas">
+      <div class="tarjeta">
+        <h3>Esencial</h3>
+        <p class="para">Para el barbero que trabaja solo.</p>
+        <div class="antes"><s data-n="esencial"></s></div>
+        <div class="monto"><span data-p="esencial"></span> <small>el primer mes</small></div>
+        <ul><li>1 profesional</li><li>Agenda y turnos online</li><li>Caja y cobros</li><li>Clientes frecuentes</li></ul>
+        <a class="btn sec" href="app/?registro=peluqueria">Probá 7 días gratis</a>
+      </div>
+      <div class="tarjeta destacada">
+        <span class="lanz">El más elegido</span>
+        <h3>Profesional</h3>
+        <p class="para">Para barberías con equipo.</p>
+        <div class="antes"><s data-n="profesional"></s></div>
+        <div class="monto"><span data-p="profesional"></span> <small>el primer mes</small></div>
+        <ul><li>Hasta 5 profesionales</li><li>Todo lo de Esencial</li><li>Señas y recordatorios</li><li>Comisiones y estadísticas</li></ul>
+        <a class="btn pri" href="app/?registro=peluqueria">Probá 7 días gratis</a>
+      </div>
+      <div class="tarjeta">
+        <h3>Premium</h3>
+        <p class="para">Para varias sucursales.</p>
+        <div class="antes"><s data-n="premium"></s></div>
+        <div class="monto"><span data-p="premium"></span> <small>el primer mes</small></div>
+        <ul><li>Profesionales y locales sin límite</li><li>Todo lo de Profesional</li><li>Informes avanzados</li><li>Soporte prioritario</li></ul>
+        <a class="btn sec" href="app/?registro=peluqueria">Probá 7 días gratis</a>
+      </div>
+    </div>
+    <p class="despues-planes mu">Después del primer mes: <span id="pDespues"></span> por mes.</p>
   </section>
 
   <section id="preguntas" class="faq">
@@ -94,7 +109,7 @@
     <details><summary>¿Puedo vender productos además de los servicios?</summary><p>Sí. Cargás los servicios y los productos (shampoo, cera, tratamientos) con su precio, y llevás el stock de lo que vendés.</p></details>
     <details><summary>¿Cómo se activan los turnos?</summary><p>En Ajustes, tildás Usar turnos en este negocio. Aparece la pestaña Turnos para vos y para tu equipo.</p></details>
     <details><summary>¿Tengo que instalar algo?</summary><p>No. Kovo funciona desde el navegador del celular, la tablet o la compu. Si querés, lo agregás a la pantalla de inicio y se abre como una app.</p></details>
-    <details><summary>¿Cuánto cuesta?</summary><p><span id="pFaq">$80.000 por mes, y el primer mes $60.000 (25% menos).</span> Todo incluido, sin límite de barberos, locales ni cajeros. Tenés 7 días de prueba gratis.</p></details>
+    <details><summary>¿Cuánto cuesta?</summary><p><span id="pFaq">Hay tres planes: Esencial $24.900, Profesional $44.900 y Premium $79.900 por mes, y el primer mes con 25% de descuento.</span> Esencial es para 1 profesional, Profesional para hasta 5 y Premium no tiene límite de profesionales ni locales. Tenés 7 días de prueba gratis en cualquiera.</p></details>
     <details><summary>¿Puedo anotar lo que fío?</summary><p>Sí. Activás el fiado en Ajustes: anotás a quién le fiaste, ves cuánto te debe cada cliente y anotás los pagos. Si no fiás, lo dejás apagado.</p></details>
     <details><summary>¿Hace factura electrónica de ARCA?</summary><p>Todavía no. Kovo anota las ventas e imprime tickets no fiscales.</p></details>
   </section>
@@ -124,14 +139,22 @@
   document.querySelectorAll("a.wa").forEach(a => a.href = "https://wa.me/" + tel + "?text=" + encodeURIComponent(msg));
   // Precios del país de quien mira la página, según la zona horaria del navegador (como hace la app).
   // Si no es Uruguay ni España, Argentina. Se puede cambiar con el selector.
-  const PRECIOS = { AR: { antes: "$80.000", primero: "$60.000", prov: "Mercado Pago" }, UY: { antes: "$U 4.000", primero: "$U 3.000", prov: "Mercado Pago" }, ES: { antes: "125 €", primero: "100 €", prov: "Paddle" } };
-  const num = t => Number(t.replace(/[^\d,]/g, "").replace(",", "."));
+  // Los mismos que supabase/planes-kovo.sql (se cambian en el panel de administración; si cambian, actualizar acá).
+  const PRECIOS = {
+    AR: { n: { esencial: 24900, profesional: 44900, premium: 79900 }, desc: 25, paso: 100, prov: "Mercado Pago", f: v => "$" + v.toLocaleString("es-AR") },
+    UY: { n: { esencial: 1290, profesional: 2290, premium: 3990 }, desc: 25, paso: 10, prov: "Mercado Pago", f: v => "$U " + v.toLocaleString("es-AR") },
+    ES: { n: { esencial: 39, profesional: 69, premium: 125 }, desc: 20, paso: 1, prov: "Paddle", f: v => v.toLocaleString("es-AR") + " €" },
+  };
   function precios(p) {
-    const x = PRECIOS[p] || PRECIOS.AR, pct = Math.round((1 - num(x.primero) / num(x.antes)) * 100);
-    const $ = id => document.getElementById(id);
-    $("pAntes").textContent = x.antes; $("pPrimero").textContent = x.primero; $("pDespues").textContent = x.antes;
-    $("pOff").textContent = pct + "% menos"; $("pProv").textContent = x.prov; $("pPais").value = p;
-    $("pFaq").textContent = x.antes + " por mes, y el primer mes " + x.primero + " (" + pct + "% menos).";
+    const x = PRECIOS[p] || PRECIOS.AR, $ = id => document.getElementById(id);
+    const primero = v => Math.round(v * (100 - x.desc) / 100 / x.paso) * x.paso;
+    for (const k in x.n) {
+      document.querySelector('[data-n="' + k + '"]').textContent = x.f(x.n[k]);
+      document.querySelector('[data-p="' + k + '"]').textContent = x.f(primero(x.n[k]));
+    }
+    $("pDesc").textContent = x.desc + "%"; $("pProv").textContent = x.prov; $("pPais").value = p;
+    $("pDespues").textContent = "Esencial " + x.f(x.n.esencial) + ", Profesional " + x.f(x.n.profesional) + " y Premium " + x.f(x.n.premium);
+    $("pFaq").textContent = "Hay tres planes: Esencial " + x.f(x.n.esencial) + ", Profesional " + x.f(x.n.profesional) + " y Premium " + x.f(x.n.premium) + " por mes, y el primer mes con " + x.desc + "% de descuento.";
   }
   let z = ""; try { z = Intl.DateTimeFormat().resolvedOptions().timeZone || "" } catch (e) { }
   precios(z === "America/Montevideo" ? "UY" : /^(Europe\/Madrid|Atlantic\/Canary|Africa\/Ceuta)$/.test(z) ? "ES" : "AR");

@@ -40,7 +40,7 @@ function clientes(env, fetchFn, pais = "AR") {
 
 const res = (status, body) => ({ status, body });
 
-// La llama la app (Ajustes → Mi plan). body: { business_id, action: "suscribir" | "pagar_mes" | "cancelar" | "revisar", payer_email? }
+// La llama la app (Ajustes → Mi plan). body: { business_id, action: "suscribir" | "pagar_mes" | "cancelar" | "revisar" | "cambiar_plan", payer_email?, nivel? }
 export async function crearSuscripcion({ env, fetch: fetchFn, authHeader, body }) {
   const { db } = clientes(env, fetchFn);
   if (!authHeader) return res(401, { error: "sin_sesion" });
@@ -52,10 +52,10 @@ export async function crearSuscripcion({ env, fetch: fetchFn, authHeader, body }
   const rol = await db("/rest/v1/rpc/my_role", { method: "POST", auth: authHeader, body: { b } });
   if (rol !== "owner") return res(403, { error: "solo_el_duenio" });
 
-  const [biz] = await db(`/rest/v1/businesses?id=eq.${encodeURIComponent(b)}&select=id,name,trial_ends_at,mp_preapproval_id,mp_status,pais,cobro_pais`);
+  const [biz] = await db(`/rest/v1/businesses?id=eq.${encodeURIComponent(b)}&select=id,name,trial_ends_at,mp_preapproval_id,mp_status,pais,cobro_pais,turnos,intro_price`);
   if (!biz) return res(404, { error: "no_existe" });
   // Revisar y cancelar van a la cuenta donde se hizo la suscripción; suscribir y pagar, a la del país de hoy.
-  const pais = ["revisar", "cancelar"].includes(body.action) ? (biz.cobro_pais || "AR") : (biz.pais || "AR");
+  const pais = ["revisar", "cancelar", "cambiar_plan"].includes(body.action) ? (biz.cobro_pais || "AR") : (biz.pais || "AR");
   if (pais === "ES") return paddle.crear({ env, fetch: fetchFn, db, biz, user, body });
   if (!tokenDe(env, pais)) return res(500, { error: pais === "UY" ? "falta_mp_uruguay" : "falta_mp_access_token" });
   const { mp } = clientes(env, fetchFn, pais);
@@ -68,6 +68,15 @@ export async function crearSuscripcion({ env, fetch: fetchFn, authHeader, body }
     const pre = await mp(`/preapproval/${encodeURIComponent(biz.mp_preapproval_id)}`);
     if (pre.external_reference !== b) return res(409, { error: "otro_negocio" });
     return res(200, await aplicar(mp, db, pre, null));
+  }
+
+  // Cambiar de plan con la suscripción activa: el próximo cobro ya va con el precio del plan nuevo.
+  if (body.action === "cambiar_plan") {
+    const c = await paddle.cambioDePlan(db, biz, body, pais);
+    if (c.error) return res(c.status, { error: c.error });
+    await mp(`/preapproval/${encodeURIComponent(biz.mp_preapproval_id)}`, { method: "PUT", body: { auto_recurring: { transaction_amount: c.precio, currency_id: moneda } } });
+    await db("/rest/v1/rpc/nivel_aplicar", { method: "POST", body: { p_business: b, p_nivel: c.nivel, p_price: c.precio, p_intro: c.intro } });
+    return res(200, { ok: true, price: c.precio });
   }
 
   if (body.action === "cancelar") {
