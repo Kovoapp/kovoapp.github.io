@@ -94,6 +94,10 @@
     // Los barberos, la fidelización (cada 10 visitas, un corte gratis) y alguien en la lista de espera.
     [["Caro", "3329 455001"], ["Nico", "3329 455002"]].forEach(([nombre, telefono], i) => db.barberos.push({ id: id(), business_id: b, nombre, telefono, activo: true, position: i + 1, created_at: dia(50).toISOString() }));
     db.businesses[0].fidelidad = { visitas: 10, premio: "Un corte gratis" };
+    // El almuerzo bloqueado de lunes a sábado, y cuánto dura cada servicio.
+    db.bloqueos.push({ id: id(), business_id: b, shop_id: null, atiende: "", day: null, dias: [1, 2, 3, 4, 5, 6], hora: "13:00", minutos: 60, motivo: "Almuerzo", created_at: dia(30).toISOString(), created_by: null });
+    const durs = { "Color": 120, "Mechas": 150, "Peinado": 60, "Alisado": 180 };
+    db.products.forEach(p => { if (p.business_id === b && durs[p.name]) p.minutos = durs[p.name] });
     const juan = db.turnos.find(t => t.cliente === "Juan Torres");
     for (let k = 1; k <= 9; k++) db.turnos.push({ ...juan, id: id(), day: iso(dia(k * 21)), estado: "atendido", sale_id: id(), created_at: dia(k * 21).toISOString() });
     const tomas = db.turnos.find(t => t.cliente === "Tomás Díaz"); tomas.serie = id(); tomas.avisado = true; tomas.confirmado = true;
